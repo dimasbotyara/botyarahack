@@ -50,7 +50,7 @@ are copied forward automatically on first launch.
 
 Pull requests and pushes to `main` run the test suite. Push a Git tag matching `VERSION`
 in `gamedev/config.py` (prefixed with `v`) to publish the source archive plus standalone
-PyInstaller builds for Linux, Windows, and macOS. Each platform build is a zip containing
+PyInstaller builds for Linux and Windows. Each platform build is a zip containing
 a runnable executable and the bundled fonts:
 
 ```bash
