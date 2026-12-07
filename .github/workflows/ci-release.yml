@@ -81,14 +81,11 @@ jobs:
           fi
       - name: Build standalone executable
         run: python -m PyInstaller --noconfirm --clean botyarahack.spec
-      - name: Zip executable for release
-        shell: bash
-        run: python tools/package_binary.py "${{ matrix.platform }}" "$RELEASE_TAG"
-      - name: Upload executable artifact
+      - name: Upload standalone executable artifact
         uses: actions/upload-artifact@v4
         with:
           name: binary-${{ matrix.platform }}
-          path: dist/botyarahack-${{ env.RELEASE_TAG }}-${{ matrix.platform }}.zip
+          path: dist/boty*
           if-no-files-found: error
           retention-days: 7
 
@@ -126,11 +123,11 @@ jobs:
           fail_on_unmatched_files: true
           files: |
             dist/botyarahack-${{ env.RELEASE_TAG }}.zip
-            dist/binaries/botyarahack-${{ env.RELEASE_TAG }}-*.zip
+            dist/binaries/boty*
       - name: Attach executables to existing release
         if: github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           fail_on_unmatched_files: true
-          files: dist/binaries/botyarahack-${{ env.RELEASE_TAG }}-*.zip
+          files: dist/binaries/boty*

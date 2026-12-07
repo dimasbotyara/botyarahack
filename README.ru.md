@@ -50,8 +50,8 @@ python3 -m venv .venv
 
 Проверки запускаются на pull request и push в `main`. Отправьте Git-тег, совпадающий
 с `VERSION` в `gamedev/config.py` (с префиксом `v`), чтобы опубликовать исходный архив
-и готовые PyInstaller-сборки для Linux и Windows. В zip каждого релиза будет
-исполняемый файл и все необходимые шрифты:
+и готовые PyInstaller-сборки для Linux и Windows. В релизе будет отдельный
+исполняемый `.exe` для Windows и бинарник для Linux, уже со всеми необходимыми шрифтами:
 
 ```bash
 git tag v5.0.0
