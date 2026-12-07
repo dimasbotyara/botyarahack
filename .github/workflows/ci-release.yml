@@ -5,9 +5,18 @@ on:
     branches: [main]
     tags: ['v*']
   pull_request:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing version tag to attach standalone binaries to
+        required: true
+        type: string
 
 permissions:
   contents: read
+
+env:
+  RELEASE_TAG: ${{ github.event.inputs.release_tag || github.ref_name }}
 
 jobs:
   test:
@@ -37,10 +46,58 @@ jobs:
             python "$test"
           done
 
-  release:
-    name: Build and publish release
-    if: startsWith(github.ref, 'refs/tags/v')
+  build-binaries:
+    name: Build ${{ matrix.platform }} executable
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux-x86_64
+          - os: windows-latest
+            platform: windows-x86_64
+          - os: macos-14
+            platform: macos
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Check out tagged source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || env.RELEASE_TAG }}
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install build dependencies
+        run: python -m pip install --upgrade pip && python -m pip install -r requirements-build.txt
+      - name: Verify tag matches application version
+        shell: bash
+        run: |
+          version="$(python -c 'from gamedev.config import VERSION; print(VERSION)')"
+          expected="v${version}"
+          if [[ "$RELEASE_TAG" != "$expected" ]]; then
+            echo "Tag $RELEASE_TAG does not match application version $expected" >&2
+            exit 1
+          fi
+      - name: Build standalone executable
+        run: python -m PyInstaller --noconfirm --clean botyarahack.spec
+      - name: Zip executable for release
+        shell: bash
+        run: python tools/package_binary.py "${{ matrix.platform }}" "$RELEASE_TAG"
+      - name: Upload executable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: binary-${{ matrix.platform }}
+          path: dist/botyarahack-${{ env.RELEASE_TAG }}-${{ matrix.platform }}.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  publish-release:
+    name: Publish source and standalone executables
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    needs: [test, build-binaries]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -48,24 +105,34 @@ jobs:
       - name: Check out tagged source
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0
-      - name: Verify tag matches application version
-        shell: bash
-        run: |
-          version="$(python -c 'from gamedev.config import VERSION; print(VERSION)')"
-          expected="v${version}"
-          if [[ "$GITHUB_REF_NAME" != "$expected" ]]; then
-            echo "Tag $GITHUB_REF_NAME does not match application version $expected" >&2
-            exit 1
-          fi
-      - name: Package application and bundled resources
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || env.RELEASE_TAG }}
+      - name: Download standalone executables
+        uses: actions/download-artifact@v4
+        with:
+          pattern: binary-*
+          path: dist/binaries
+          merge-multiple: true
+      - name: Package source archive
+        if: github.event_name != 'workflow_dispatch'
         run: |
           mkdir -p dist
-          git archive --format=zip --prefix="botyarahack-${GITHUB_REF_NAME}/" \
-            "${GITHUB_SHA}" -o "dist/botyarahack-${GITHUB_REF_NAME}.zip"
-      - name: Publish GitHub release
+          git archive --format=zip --prefix="botyarahack-${RELEASE_TAG}/" \
+            "${RELEASE_TAG}" -o "dist/botyarahack-${RELEASE_TAG}.zip"
+      - name: Publish tagged release with source and executables
+        if: github.event_name != 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          name: botyarahack ${{ github.ref_name }}
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: botyarahack ${{ env.RELEASE_TAG }}
           generate_release_notes: true
-          files: dist/botyarahack-${{ github.ref_name }}.zip
+          fail_on_unmatched_files: true
+          files: |
+            dist/botyarahack-${{ env.RELEASE_TAG }}.zip
+            dist/binaries/botyarahack-${{ env.RELEASE_TAG }}-*.zip
+      - name: Attach executables to existing release
+        if: github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          fail_on_unmatched_files: true
+          files: dist/binaries/botyarahack-${{ env.RELEASE_TAG }}-*.zip

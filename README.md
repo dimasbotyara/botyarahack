@@ -15,7 +15,7 @@
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776ab?style=flat-square&logo=python&logoColor=white)
 ![pygame](https://img.shields.io/badge/pygame-2.6-00ff66?style=flat-square)
-![Tests](https://img.shields.io/badge/tests-128%20passing-00ff66?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-129%20passing-00ff66?style=flat-square)
 ![License](https://img.shields.io/badge/license-see%20LICENSE-00b347?style=flat-square)
 
 </div>
@@ -48,9 +48,10 @@ are copied forward automatically on first launch.
 
 ## 📦 CI and releases
 
-Pull requests and pushes to `main` run the test suite. To build an archive containing
-the application and its bundled fonts/resources and publish a GitHub Release, push a
-Git tag matching `VERSION` in `gamedev/config.py` (prefixed with `v`):
+Pull requests and pushes to `main` run the test suite. Push a Git tag matching `VERSION`
+in `gamedev/config.py` (prefixed with `v`) to publish the source archive plus standalone
+PyInstaller builds for Linux, Windows, and macOS. Each platform build is a zip containing
+a runnable executable and the bundled fonts:
 
 ```bash
 git tag v5.0.0
@@ -190,7 +191,7 @@ All of them run on `dt` with no `after()` callbacks, so animation is identical a
 for test in tests/test_*.py; do python3 "$test"; done
 ```
 
-**128 tests**, no display required — everything runs under `SDL_VIDEODRIVER=dummy`.
+**129 tests**, no display required — everything runs under `SDL_VIDEODRIVER=dummy`.
 CI additionally checks Python 3.10–3.13.
 
 

@@ -13,10 +13,19 @@
 from __future__ import annotations
 
 from pathlib import Path
+import sys
 
 import pygame
 
-FONTS_DIR = Path(__file__).resolve().parent
+
+def _resource_dir() -> Path:
+    """Locate bundled fonts in a source checkout or a PyInstaller bundle."""
+    if getattr(sys, 'frozen', False):
+        return Path(sys._MEIPASS) / 'assets' / 'fonts'
+    return Path(__file__).resolve().parent
+
+
+FONTS_DIR = _resource_dir()
 
 # ── Шрифты, которые лежат в репозитории ──────────────────────────────────
 # Порядок в цепочке фолбэка важен: первый, у кого есть глиф, и рисует.

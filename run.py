@@ -8,7 +8,9 @@
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+# PyInstaller extracts the one-file bundle to _MEIPASS; use that root so the
+# optional legacy entry point can find its bundled script as well.
+ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent))
 
 
 def run_pygame():

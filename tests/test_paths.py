@@ -46,6 +46,15 @@ def test_asset_paths_resolve_from_source_tree():
     assert (fontloader.FONTS_DIR / fontloader.MAIN_FONTS['jetbrains']).is_file()
 
 
+def test_asset_paths_resolve_inside_pyinstaller_bundle():
+    from assets.fonts import fontloader
+
+    with tempfile.TemporaryDirectory() as tmp, \
+            patch.object(fontloader.sys, 'frozen', True, create=True), \
+            patch.object(fontloader.sys, '_MEIPASS', tmp, create=True):
+        assert fontloader._resource_dir() == Path(tmp) / 'assets' / 'fonts'
+
+
 if __name__ == '__main__':
     tests = [(name, fn) for name, fn in sorted(globals().items())
              if name.startswith('test_')]
