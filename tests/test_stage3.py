@@ -364,20 +364,19 @@ def test_console_game_launch_does_not_touch_attack():
 
 
 def test_export_log_writes_file():
-    import tempfile
-    from pathlib import Path as _P
-
     pygame, app = _app()
-    home = _P(tempfile.mkdtemp())
-    # пишем в temp: подменяем Path.home на время вызова
-    real_home = _P.home
+    config_home = Path(tempfile.mkdtemp())
+    old_xdg = os.environ.get('XDG_CONFIG_HOME')
     try:
-        _P.home = classmethod(lambda cls: home)
+        os.environ['XDG_CONFIG_HOME'] = str(config_home)
         app._export_log()
     finally:
-        _P.home = real_home
-    files = list(home.glob('botyarahack_log_*.txt'))
-    assert files, 'лог не сохранился'
+        if old_xdg is None:
+            os.environ.pop('XDG_CONFIG_HOME', None)
+        else:
+            os.environ['XDG_CONFIG_HOME'] = old_xdg
+    files = list((config_home / 'botyarahack' / 'exports').glob('botyarahack_log_*.txt'))
+    assert files, 'лог не сохранился в системной папке конфигурации'
     assert files[0].read_text(encoding='utf-8').strip(), 'файл лога пустой'
     pygame.quit()
 

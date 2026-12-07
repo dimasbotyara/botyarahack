@@ -12,8 +12,7 @@ from pathlib import Path
 
 from . import config
 from .display import normalize_mode, normalize_window_mode
-
-SETTINGS_PATH = Path.home() / '.hacker_settings.json'
+from .paths import SETTINGS_PATH
 
 VALID_THEMES = tuple(config.THEMES)
 VALID_MODES = ('stealth', 'normal', 'aggressive')

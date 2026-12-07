@@ -13,9 +13,9 @@
 
 [🇷🇺 Русская версия](README.ru.md) · [🚀 Quick start](#-quick-start) · [🕹 Controls](#-controls) · [🧩 Structure](#-structure)
 
-![Python](https://img.shields.io/badge/python-3.8%2B-3776ab?style=flat-square&logo=python&logoColor=white)
+![Python](https://img.shields.io/badge/python-3.10%2B-3776ab?style=flat-square&logo=python&logoColor=white)
 ![pygame](https://img.shields.io/badge/pygame-2.6-00ff66?style=flat-square)
-![Tests](https://img.shields.io/badge/tests-107%20passing-00ff66?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-128%20passing-00ff66?style=flat-square)
 ![License](https://img.shields.io/badge/license-see%20LICENSE-00b347?style=flat-square)
 
 </div>
@@ -29,17 +29,33 @@ python3 run.py            # 🎮 new pygame version (default)
 python3 run.py legacy     # 🖥 old tkinter version from legacy/
 ```
 
-Dependencies: Python 3.8+ and `pygame` (or `pygame-ce`). Fonts are already in the
-repo, so the game runs fully offline. 📴
+Dependencies: Python 3.10+ and `pygame` from [`requirements.txt`](requirements.txt).
+Fonts are bundled in the repository, so the game runs fully offline. 📴
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install pygame        # or pygame-ce
+.venv/bin/pip install -r requirements.txt
 .venv/bin/python run.py
 ```
 
-`tkinter` (legacy version only) comes from the OS, not from pip — see
-[`requirements.txt`](requirements.txt).
+`tkinter` (legacy version only) comes from the OS, not from pip. Settings, profile,
+history, and saves are stored in the OS configuration directory: `%APPDATA%/BotyaraHack`
+(Windows), `~/Library/Application Support/BotyaraHack` (macOS), or
+`$XDG_CONFIG_HOME/botyarahack` / `~/.config/botyarahack` (Linux). Existing dotfiles
+are copied forward automatically on first launch.
+
+---
+
+## 📦 CI and releases
+
+Pull requests and pushes to `main` run the test suite. To build an archive containing
+the application and its bundled fonts/resources and publish a GitHub Release, push a
+Git tag matching `VERSION` in `gamedev/config.py` (prefixed with `v`):
+
+```bash
+git tag v5.0.0
+git push origin v5.0.0
+```
 
 ---
 
@@ -171,15 +187,12 @@ All of them run on `dt` with no `after()` callbacks, so animation is identical a
 ## 🧪 Tests
 
 ```bash
-python3 tests/test_legacy_fixes.py     # fixes in the tkinter version   (15)
-python3 tests/test_fonts.py            # fonts and glyph fallbacks      (7)
-python3 tests/test_gamedev.py          # pygame skeleton, sizes, menus  (16)
-python3 tests/test_stage2.py           # hack simulation and log        (19)
-python3 tests/test_stage3.py           # targets, map, profile, console (26)
-python3 tests/test_minigames.py        # mini-game logic and rendering  (24)
+for test in tests/test_*.py; do python3 "$test"; done
 ```
 
-**107 tests**, no display required — everything runs under `SDL_VIDEODRIVER=dummy`.
+**128 tests**, no display required — everything runs under `SDL_VIDEODRIVER=dummy`.
+CI additionally checks Python 3.10–3.13.
+
 
 ---
 

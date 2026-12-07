@@ -582,14 +582,16 @@ class App:
             self.log_line(f'⚠ Сохранение не удалось: {exc}', 'error')
 
     def _export_log(self) -> None:
-        """Сохранить лог в файл рядом с профилем (без диалогов)."""
-        from pathlib import Path as _Path
+        """Сохранить экспортируемый лог в системной папке данных."""
+        from .paths import config_dir
 
         stamp = _dt.datetime.now().strftime('%Y%m%d_%H%M%S')
-        path = _Path.home() / f'botyarahack_log_{stamp}.txt'
+        export_dir = config_dir() / 'exports'
+        path = export_dir / f'botyarahack_log_{stamp}.txt'
         try:
-            path.write_text('\n'.join(ln.text for ln in self.log.lines),
-                            encoding='utf-8')
+            export_dir.mkdir(parents=True, exist_ok=True)
+            content = '\n'.join(ln.text for ln in self.log.lines) or 'Лог пока пуст.'
+            path.write_text(content, encoding='utf-8')
             self.log_line(f'💾 Лог сохранён: {path}', 'success')
         except OSError as exc:
             self.log_line(f'⚠ Не удалось сохранить лог: {exc}', 'error')

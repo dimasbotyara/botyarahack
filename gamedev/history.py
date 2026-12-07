@@ -10,7 +10,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-HISTORY_PATH = Path.home() / '.hacker_history.json'
+from .paths import HISTORY_PATH
 KEEP = 100
 
 
@@ -39,6 +39,7 @@ def load(path: Path | None = None) -> list[dict]:
 def save(entries: list[dict], path: Path | None = None) -> bool:
     path = path or HISTORY_PATH
     try:
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(entries[-KEEP:], ensure_ascii=False),
                         encoding='utf-8')
         return True
