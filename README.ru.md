@@ -15,7 +15,7 @@
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776ab?style=flat-square&logo=python&logoColor=white)
 ![pygame](https://img.shields.io/badge/pygame-2.6-00ff66?style=flat-square)
-![Тесты](https://img.shields.io/badge/тесты-128%20прошло-00ff66?style=flat-square)
+![Тесты](https://img.shields.io/badge/тесты-129%20прошло-00ff66?style=flat-square)
 ![Лицензия](https://img.shields.io/badge/лицензия-см.%20LICENSE-00b347?style=flat-square)
 
 </div>
@@ -48,9 +48,10 @@ python3 -m venv .venv
 
 ## 📦 CI и релизы
 
-Проверки запускаются на pull request и push в `main`. Чтобы автоматически
-собрать архив со всеми шрифтами и ресурсами и опубликовать GitHub Release,
-создайте и отправьте тег, совпадающий с `VERSION` в `gamedev/config.py` (с префиксом `v`):
+Проверки запускаются на pull request и push в `main`. Отправьте Git-тег, совпадающий
+с `VERSION` в `gamedev/config.py` (с префиксом `v`), чтобы опубликовать исходный архив
+и готовые PyInstaller-сборки для Linux, Windows и macOS. В zip каждого релиза будет
+исполняемый файл и все необходимые шрифты:
 
 ```bash
 git tag v5.0.0
@@ -191,7 +192,7 @@ tests/                  legacy, шрифты, каркас pygame, симуля�
 for test in tests/test_*.py; do python3 "$test"; done
 ```
 
-**128 тестов**, дисплей не нужен — всё идёт под `SDL_VIDEODRIVER=dummy`. CI дополнительно
+**129 тестов**, дисплей не нужен — всё идёт под `SDL_VIDEODRIVER=dummy`. CI дополнительно
 проверяет Python 3.10–3.13.
 
 
