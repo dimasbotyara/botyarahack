@@ -11,7 +11,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
-PROFILE_PATH = Path.home() / '.hacker_profile.json'
+from .paths import PROFILE_PATH
 
 SKILLS = {
     'hacking_speed': ('🚀 Скорость взлома', 'Ускоряет симуляцию', 1.0),
@@ -92,6 +92,7 @@ class Player:
     def save(self, path: Path | None = None) -> bool:
         path = path or PROFILE_PATH
         try:
+            path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(self.to_dict(), indent=2, ensure_ascii=False),
                             encoding='utf-8')
             return True

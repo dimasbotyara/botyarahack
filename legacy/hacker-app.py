@@ -7,6 +7,8 @@ import json
 from datetime import datetime
 from pathlib import Path
 
+from gamedev.paths import user_file
+
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # МИНИ-ИГРЫ
@@ -1523,7 +1525,7 @@ class HackersTerminal:
             'attack_mode': 'normal',
         }
         data = {}
-        settings_file = Path.home() / ".hacker_settings.json"
+        settings_file = user_file('settings.json', '.hacker_settings.json')
         try:
             if settings_file.exists():
                 with open(settings_file, 'r', encoding='utf-8') as f:
@@ -1558,7 +1560,7 @@ class HackersTerminal:
     def save_settings(self):
         """Сохранение настроек в файл"""
         try:
-            settings_file = Path.home() / ".hacker_settings.json"
+            settings_file = user_file('settings.json', '.hacker_settings.json')
             data = {
                 'theme': self.current_theme_name,
                 'minigame_chance': self.minigame_chance,
@@ -1566,7 +1568,8 @@ class HackersTerminal:
                 'show_calculations': self.show_calculations,
                 'attack_mode': self.attack_mode,
             }
-            with open(settings_file, 'w') as f:
+            settings_file.parent.mkdir(parents=True, exist_ok=True)
+            with open(settings_file, 'w', encoding='utf-8') as f:
                 json.dump(data, f, indent=2)
         except Exception:
             pass
@@ -1575,7 +1578,7 @@ class HackersTerminal:
         """Загрузка профиля игрока"""
         default = self._default_player_data()
         try:
-            player_file = Path.home() / ".hacker_profile.json"
+            player_file = user_file('profile.json', '.hacker_profile.json')
             if player_file.exists():
                 with open(player_file, 'r', encoding='utf-8') as f:
                     data = json.load(f)
@@ -1591,7 +1594,8 @@ class HackersTerminal:
     def save_player_data(self):
         """Сохранение профиля игрока"""
         try:
-            player_file = Path.home() / ".hacker_profile.json"
+            player_file = user_file('profile.json', '.hacker_profile.json')
+            player_file.parent.mkdir(parents=True, exist_ok=True)
             with open(player_file, 'w', encoding='utf-8') as f:
                 json.dump(self.player_data, f, indent=2, ensure_ascii=False)
         except Exception:
@@ -1604,7 +1608,7 @@ class HackersTerminal:
         «Сброс профиля» в окне настроек.
         """
         try:
-            player_file = Path.home() / ".hacker_profile.json"
+            player_file = user_file('profile.json', '.hacker_profile.json')
             if player_file.exists():
                 player_file.unlink()
         except OSError:
@@ -3083,7 +3087,7 @@ class HackersTerminal:
 
     def load_history(self):
         try:
-            path = Path.home() / ".hacker_history.json"
+            path = user_file('history.json', '.hacker_history.json')
             if path.exists():
                 with open(path, 'r', encoding='utf-8') as f:
                     loaded = json.load(f)
@@ -3093,7 +3097,8 @@ class HackersTerminal:
 
     def save_history(self):
         try:
-            path = Path.home() / ".hacker_history.json"
+            path = user_file('history.json', '.hacker_history.json')
+            path.parent.mkdir(parents=True, exist_ok=True)
             with open(path, 'w', encoding='utf-8') as f:
                 json.dump(self.attack_history[-100:], f)
         except OSError:

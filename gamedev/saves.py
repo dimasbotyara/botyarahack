@@ -8,8 +8,9 @@ from pathlib import Path
 from datetime import datetime
 
 from .profile import Player
+from .paths import saves_dir
 
-SAVES_DIR = Path.home() / '.botyarahack' / 'saves'
+SAVES_DIR = saves_dir()
 # fallback to old single profile path for migration
 
 MODES = ['sandbox']  # пока один, легко добавить второй

@@ -13,9 +13,9 @@
 
 [🇬🇧 English version](README.md) · [🚀 Быстрый старт](#-быстрый-старт) · [🕹 Управление](#-управление) · [🧩 Структура](#-структура)
 
-![Python](https://img.shields.io/badge/python-3.8%2B-3776ab?style=flat-square&logo=python&logoColor=white)
+![Python](https://img.shields.io/badge/python-3.10%2B-3776ab?style=flat-square&logo=python&logoColor=white)
 ![pygame](https://img.shields.io/badge/pygame-2.6-00ff66?style=flat-square)
-![Тесты](https://img.shields.io/badge/тесты-107%20прошло-00ff66?style=flat-square)
+![Тесты](https://img.shields.io/badge/тесты-128%20прошло-00ff66?style=flat-square)
 ![Лицензия](https://img.shields.io/badge/лицензия-см.%20LICENSE-00b347?style=flat-square)
 
 </div>
@@ -29,17 +29,33 @@ python3 run.py            # 🎮 новая версия на pygame (по ум�
 python3 run.py legacy     # 🖥 старая версия на tkinter из legacy/
 ```
 
-Зависимости: Python 3.8+ и `pygame` (или `pygame-ce`). Шрифты уже лежат в
-репозитории, так что игра работает полностью офлайн. 📴
+Зависимости: Python 3.10+ и `pygame` из [`requirements.txt`](requirements.txt). Шрифты
+уже лежат в репозитории, так что игра работает полностью офлайн. 📴
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install pygame        # или pygame-ce
+.venv/bin/pip install -r requirements.txt
 .venv/bin/python run.py
 ```
 
-`tkinter` (только для старой версии) ставится средствами ОС, а не через pip —
-подробности в [`requirements.txt`](requirements.txt).
+`tkinter` (только для старой версии) ставится средствами ОС, а не через pip.
+Настройки, профиль, история и сохранения находятся в системной папке конфигурации:
+`%APPDATA%/BotyaraHack` (Windows), `~/Library/Application Support/BotyaraHack` (macOS),
+`$XDG_CONFIG_HOME/botyarahack` или `~/.config/botyarahack` (Linux). Старые файлы
+из домашней папки автоматически копируются при первом запуске.
+
+---
+
+## 📦 CI и релизы
+
+Проверки запускаются на pull request и push в `main`. Чтобы автоматически
+собрать архив со всеми шрифтами и ресурсами и опубликовать GitHub Release,
+создайте и отправьте тег, совпадающий с `VERSION` в `gamedev/config.py` (с префиксом `v`):
+
+```bash
+git tag v5.0.0
+git push origin v5.0.0
+```
 
 ---
 
@@ -88,6 +104,7 @@ python3 -m venv .venv
 run.py                  запуск: pygame (по умолчанию) или legacy
 gamedev/                новая версия на pygame
   config.py             темы, ASCII-логотипы, константы (генерируется из legacy)
+  paths.py              системная папка данных и перенос старых файлов
   gamedata.py           цели и тексты (сверяются с legacy тестами)
   display.py            расчёт размера окна под любой монитор
   settings.py           настройки, общие с tkinter-версией
@@ -171,15 +188,12 @@ tests/                  legacy, шрифты, каркас pygame, симуля�
 ## 🧪 Тесты
 
 ```bash
-python3 tests/test_legacy_fixes.py     # исправления старой версии        (15)
-python3 tests/test_fonts.py            # шрифты и фолбэки                (7)
-python3 tests/test_gamedev.py          # каркас pygame, размеры, меню    (16)
-python3 tests/test_stage2.py           # симуляция взлома и лог          (19)
-python3 tests/test_stage3.py           # цели, карта, профиль, консоль   (26)
-python3 tests/test_minigames.py        # логика и отрисовка мини-игр     (24)
+for test in tests/test_*.py; do python3 "$test"; done
 ```
 
-**107 тестов**, дисплей не нужен — всё идёт под `SDL_VIDEODRIVER=dummy`.
+**128 тестов**, дисплей не нужен — всё идёт под `SDL_VIDEODRIVER=dummy`. CI дополнительно
+проверяет Python 3.10–3.13.
+
 
 ---
 

@@ -18,6 +18,7 @@ from pathlib import Path
 from unittest import mock
 
 REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO))
 SRC_PATH = REPO / 'legacy' / 'hacker-app.py'
 SRC = SRC_PATH.read_text(encoding='utf-8')
 TREE = ast.parse(SRC)
