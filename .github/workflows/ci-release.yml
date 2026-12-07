@@ -58,8 +58,6 @@ jobs:
             platform: linux-x86_64
           - os: windows-latest
             platform: windows-x86_64
-          - os: macos-latest
-            platform: macos
     runs-on: ${{ matrix.os }}
     steps:
       - name: Check out tagged source
