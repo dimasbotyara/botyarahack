@@ -80,6 +80,18 @@ def test_emoji_and_indicator_markers_render_as_lucide_icons():
     pygame.quit()
 
 
+def test_lucide_icons_are_supersampled_and_antialiased():
+    from gamedev.icons import _raster_icon
+
+    pygame.init()
+    icon = _raster_icon('settings', 18, 18, (255, 255, 255), 2)
+    alpha = [icon.get_at((x, y)).a
+             for x in range(icon.get_width())
+             for y in range(icon.get_height())]
+    assert any(0 < value < 255 for value in alpha)
+    pygame.quit()
+
+
 def test_log_wrap_keeps_icon_markers_whole():
     pygame.init()
     book = FontBook(pygame)
