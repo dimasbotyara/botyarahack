@@ -189,10 +189,11 @@ tests/                  legacy, шрифты, каркас pygame, симуля�
 ## 🧪 Тесты
 
 ```bash
-for test in tests/test_*.py; do python3 "$test"; done
+python3 -m pip install pytest
+python3 -m pytest -q
 ```
 
-**129 тестов**, дисплей не нужен — всё идёт под `SDL_VIDEODRIVER=dummy`. CI дополнительно
+**138 тестов**, дисплей не нужен — всё идёт под `SDL_VIDEODRIVER=dummy`. CI дополнительно
 проверяет Python 3.10–3.13.
 
 

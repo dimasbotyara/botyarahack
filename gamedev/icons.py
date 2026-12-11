@@ -1,8 +1,9 @@
 """Небольшой pygame-рендерер официальных SVG-иконок Lucide.
 
 Pygame сам по себе не открывает SVG. Иконки хранятся как официальные
-Lucide SVG-файлы, а их stroke-пути аппроксимируются полилиниями и рисуются
-pygame. Так не нужны ни Cairo, ни другие дополнительные runtime-пакеты.
+Lucide SVG-файлы, их кривые аппроксимируются полилиниями, а контуры
+растеризуются аналитически с 4× supersampling. Так сохраняются круглые
+окончания/стыки и скругления SVG без Cairo и других runtime-зависимостей.
 """
 from __future__ import annotations
 
@@ -11,8 +12,12 @@ import math
 import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pygame
+
+if TYPE_CHECKING:
+    from .canvas import Canvas
 
 ICON_DIR = Path(__file__).resolve().parent.parent / 'assets' / 'icons' / 'lucide'
 _TOKEN_RE = re.compile(r'[AaCcHhLlMmQqSsTtVvZz]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?')
@@ -194,28 +199,83 @@ def _elements(name: str):
         attrs = el.attrib
         if tag == 'path':
             shapes.extend(('polyline', path) for path in _flatten_path(attrs['d']))
-        elif tag in ('line', 'circle', 'rect'):
-            keys = {'line': ('x1','y1','x2','y2'), 'circle': ('cx','cy','r'),
-                    'rect': ('x','y','width','height')}[tag]
+        elif tag == 'line':
+            keys = ('x1', 'y1', 'x2', 'y2')
             shapes.append((tag, tuple(float(attrs[k]) for k in keys)))
-        elif tag == 'polyline':
-            nums = [float(n) for n in re.findall(r'-?\d+(?:\.\d+)?', attrs['points'])]
-            shapes.append((tag, tuple(zip(nums[::2], nums[1::2]))) )
+        elif tag == 'circle':
+            circle = tuple(float(attrs[k]) for k in ('cx', 'cy', 'r'))
+            if circle[2] > 0:
+                shapes.append((tag, circle))
+        elif tag == 'rect':
+            x, y, w, h = (float(attrs.get(k, 0))
+                          for k in ('x', 'y', 'width', 'height'))
+            if w <= 0 or h <= 0:
+                continue
+            # В SVG заданный только rx (или только ry) применяется к обеим
+            # осям. У Lucide углы круглые, поэтому частый случай rx == ry
+            # ниже растеризуется точно, без аппроксимации дуг полилинией.
+            rx_value = attrs.get('rx')
+            ry_value = attrs.get('ry')
+            rx = abs(float(rx_value if rx_value is not None else ry_value or 0))
+            ry = abs(float(ry_value if ry_value is not None else rx_value or 0))
+            rx, ry = min(rx, w / 2), min(ry, h / 2)
+            if rx == 0 or ry == 0:
+                rx = ry = 0
+            if math.isclose(rx, ry, abs_tol=1e-9):
+                shapes.append((tag, (x, y, w, h, rx)))
+            else:
+                data = (
+                    f'M{x + rx} {y} H{x + w - rx} '
+                    f'A{rx} {ry} 0 0 1 {x + w} {y + ry} '
+                    f'V{y + h - ry} A{rx} {ry} 0 0 1 {x + w - rx} {y + h} '
+                    f'H{x + rx} A{rx} {ry} 0 0 1 {x} {y + h - ry} '
+                    f'V{y + ry} A{rx} {ry} 0 0 1 {x + rx} {y} Z'
+                )
+                shapes.extend(('polyline', path)
+                              for path in _flatten_path(data))
+        elif tag in ('polyline', 'polygon'):
+            nums = [float(n) for n in re.findall(
+                r'[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?', attrs['points'])]
+            points = list(zip(nums[::2], nums[1::2]))
+            if tag == 'polygon' and points and points[0] != points[-1]:
+                points.append(points[0])
+            shapes.append(('polyline', tuple(points)))
     return tuple(vb), tuple(shapes)
 
 
-def draw_icon(surface: pygame.Surface, name: str, rect: pygame.Rect | tuple,
+def draw_icon(surface: pygame.Surface | Canvas, name: str, rect: pygame.Rect | tuple,
               color: tuple[int, int, int], width: int = 2) -> None:
-    """Нарисовать Lucide SVG с supersampling-сглаживанием."""
+    """Нарисовать Lucide SVG без промежуточного масштабирования растра.
+
+    Canvas получает логический rect, но иконка сразу растеризуется в его
+    реальный размер в окне. Иначе цепочка «4× → logical → window» делает
+    тонкие штрихи одновременно рваными и мыльными на нецелых масштабах.
+    """
     rect = pygame.Rect(rect)
+    if rect.width <= 0 or rect.height <= 0:
+        return
+    target = surface
+    if not isinstance(surface, pygame.Surface):
+        from .canvas import Canvas
+        if isinstance(surface, Canvas):
+            rect = surface._rect(rect)
+            target = surface.real
+            if rect.width <= 0 or rect.height <= 0:
+                return
     image = _raster_icon(name, rect.width, rect.height, tuple(color), width)
-    surface.blit(image, rect.topleft)
+    target.blit(image, rect.topleft)
 
 
 @functools.lru_cache(maxsize=512)
 def _raster_icon(name: str, width_px: int, height_px: int,
                  color: tuple[int, int, int], stroke_width: int) -> pygame.Surface:
-    """Растеризовать вектор в 4× размере и сгладить до конечного растра."""
+    """Растеризовать SVG-контур в реальные пиксели с 4× SSAA.
+
+    Расстояние до каждого сегмента даёт круглые linecap/linejoin, как в
+    Lucide. В отличие от pygame.draw.rect/circle, обводка располагается по
+    центру пути, а не смещается внутрь фигуры. Готовый coverage сводится
+    точным box-filter'ом с округлением, поэтому тонкие линии не темнеют.
+    """
     supersample = 4
     out_w, out_h = max(1, width_px), max(1, height_px)
     high_w, high_h = out_w * supersample, out_h * supersample
@@ -223,26 +283,126 @@ def _raster_icon(name: str, width_px: int, height_px: int,
     scale = min(high_w / vw, high_h / vh)
     ox = (high_w - vw * scale) / 2 - vx * scale
     oy = (high_h - vh * scale) / 2 - vy * scale
-    high = pygame.Surface((high_w, high_h), pygame.SRCALPHA)
+    radius = max(0.0, stroke_width * scale / 2)
+    radius_sq = radius * radius
+    coverage = bytearray(high_w * high_h)
 
-    def point(x, y):
-        return round(ox + x * scale), round(oy + y * scale)
+    def bounds(lo: float, hi: float, limit: int) -> tuple[int, int]:
+        # Один запасной сэмпл на краю оставляет проверку расстояния точной,
+        # в том числе когда граница проходит ровно через центр сэмпла.
+        return (max(0, math.floor(lo - radius)),
+                min(limit, math.ceil(hi + radius) + 1))
 
-    line_width = max(1, round(stroke_width * scale))
+    def stroke_segment(start, end) -> None:
+        x1, y1 = ox + start[0] * scale, oy + start[1] * scale
+        x2, y2 = ox + end[0] * scale, oy + end[1] * scale
+        x0, x_end = bounds(min(x1, x2), max(x1, x2), high_w)
+        y0, y_end = bounds(min(y1, y2), max(y1, y2), high_h)
+        dx, dy = x2 - x1, y2 - y1
+        length_sq = dx * dx + dy * dy
+        inv_length = 1.0 / length_sq if length_sq else 0.0
+        for yy in range(y0, y_end):
+            py = yy + 0.5
+            row = yy * high_w
+            for xx in range(x0, x_end):
+                index = row + xx
+                if coverage[index]:
+                    continue
+                px = xx + 0.5
+                t = ((px - x1) * dx + (py - y1) * dy) * inv_length
+                if t <= 0.0:
+                    dist_x, dist_y = px - x1, py - y1
+                elif t >= 1.0:
+                    dist_x, dist_y = px - x2, py - y2
+                else:
+                    dist_x = px - (x1 + t * dx)
+                    dist_y = py - (y1 + t * dy)
+                if dist_x * dist_x + dist_y * dist_y <= radius_sq:
+                    coverage[index] = 1
+
+    def stroke_circle(data) -> None:
+        cx, cy, ring_radius = data
+        cx, cy = ox + cx * scale, oy + cy * scale
+        ring_radius *= scale
+        outer = ring_radius + radius
+        inner_sq = max(0.0, ring_radius - radius) ** 2
+        outer_sq = outer * outer
+        x0, x_end = bounds(cx - outer, cx + outer, high_w)
+        y0, y_end = bounds(cy - outer, cy + outer, high_h)
+        for yy in range(y0, y_end):
+            dy = yy + 0.5 - cy
+            dy_sq = dy * dy
+            row = yy * high_w
+            for xx in range(x0, x_end):
+                index = row + xx
+                if coverage[index]:
+                    continue
+                dx = xx + 0.5 - cx
+                dist_sq = dx * dx + dy_sq
+                if inner_sq <= dist_sq <= outer_sq:
+                    coverage[index] = 1
+
+    def stroke_rect(data) -> None:
+        x, y, w, h, corner = data
+        x1, y1 = ox + x * scale, oy + y * scale
+        x2, y2 = x1 + w * scale, y1 + h * scale
+        cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
+        corner *= scale
+        inner_x = (x2 - x1) / 2 - corner
+        inner_y = (y2 - y1) / 2 - corner
+        outer_x = (x2 - x1) / 2 + radius
+        outer_y = (y2 - y1) / 2 + radius
+        x0, x_end = bounds(cx - outer_x, cx + outer_x, high_w)
+        y0, y_end = bounds(cy - outer_y, cy + outer_y, high_h)
+        outer_sq = (corner + radius) ** 2
+        inner_sq = max(0.0, corner - radius) ** 2
+        for yy in range(y0, y_end):
+            qy = abs(yy + 0.5 - cy) - inner_y
+            row = yy * high_w
+            for xx in range(x0, x_end):
+                index = row + xx
+                if coverage[index]:
+                    continue
+                qx = abs(xx + 0.5 - cx) - inner_x
+                if qx > 0.0 and qy > 0.0:
+                    dist_sq = qx * qx + qy * qy
+                    inside = inner_sq <= dist_sq <= outer_sq
+                else:
+                    # Signed distance до прямых сторон скруглённого rect.
+                    distance = max(qx, qy) - corner
+                    inside = abs(distance) <= radius
+                if inside:
+                    coverage[index] = 1
+
     for tag, data in shapes:
         if tag == 'line':
-            pygame.draw.line(high, color, point(data[0], data[1]),
-                             point(data[2], data[3]), line_width)
-        elif tag == 'polyline' and len(data) > 1:
-            pygame.draw.lines(high, color, data[0] == data[-1],
-                              [point(x, y) for x, y in data], line_width)
+            stroke_segment((data[0], data[1]), (data[2], data[3]))
+        elif tag == 'polyline':
+            for start, end in zip(data, data[1:]):
+                stroke_segment(start, end)
         elif tag == 'circle':
-            cx, cy, radius = data
-            pygame.draw.circle(high, color, point(cx, cy),
-                               max(1, round(radius * scale)), line_width)
+            stroke_circle(data)
         elif tag == 'rect':
-            x, y, w, h = data
-            pygame.draw.rect(high, color,
-                             pygame.Rect(*point(x, y), round(w * scale), round(h * scale)),
-                             line_width)
-    return pygame.transform.smoothscale(high, (out_w, out_h))
+            stroke_rect(data)
+
+    # Все штрихи одного цвета: усреднять достаточно coverage, а RGB можно
+    # оставить неизменным даже на полупрозрачной кромке (без тёмного ореола).
+    sample_count = supersample * supersample
+    alpha_lut = bytes((count * 255 + sample_count // 2) // sample_count
+                      for count in range(sample_count + 1))
+    alpha = bytearray(out_w * out_h)
+    for yy in range(out_h):
+        rows = [(yy * supersample + step) * high_w
+                for step in range(supersample)]
+        for xx in range(out_w):
+            x0 = xx * supersample
+            count = sum(sum(coverage[row + x0:row + x0 + supersample])
+                        for row in rows)
+            alpha[yy * out_w + xx] = alpha_lut[count]
+
+    pixel_count = out_w * out_h
+    rgba = bytearray(pixel_count * 4)
+    for channel in range(3):
+        rgba[channel::4] = bytes([color[channel]]) * pixel_count
+    rgba[3::4] = alpha
+    return pygame.image.frombytes(bytes(rgba), (out_w, out_h), 'RGBA')
