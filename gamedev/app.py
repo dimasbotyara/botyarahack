@@ -37,6 +37,7 @@ from .settings import Settings
 from .targets import TargetList
 from .theme import Theme, dim_surface
 from .widgets import Button, Checkbox, Dropdown, Label, Panel, Slider
+from .icons import draw_icon
 
 # ── геометрия Этапа 2 ───────────────────────────────────────────────────
 HEADER_H = 46
@@ -115,6 +116,10 @@ class App:
         self.slots_open = False
         self.selected_mode = 'sandbox'
         self.current_slot = None  # (mode, slot)
+        self.save_name_active = False
+        self.save_name_input = ''
+        self.save_name_error = ''
+        self.pending_save = None  # (mode, slot, open_game_after_save)
         # фильтр категорий
         self.filter_open = False
         # пауза (в игре)
@@ -136,28 +141,30 @@ class App:
         W, H = config.LOGICAL_W, config.LOGICAL_H
         # пауза — в самом верхнем правом углу, логи — левее (поменяли местами по ТЗ)
         self.header_buttons = [
-            Button(rect=pygame.Rect(W - 166, 12, 76, 24), text='📜 ЛОГИ',
-                   size=10, on_click=self._toggle_history),
-            Button(rect=pygame.Rect(W - 86, 12, 76, 24), text='⏸ ПАУЗА',
-                   size=10, on_click=self._toggle_pause),
+            Button(rect=pygame.Rect(W - 166, 12, 76, 24), text='ЛОГИ',
+                   size=10, icon='book-open', on_click=self._toggle_history),
+            Button(rect=pygame.Rect(W - 86, 12, 76, 24), text='ПАУЗА',
+                   size=10, icon='pause', on_click=self._toggle_pause),
         ]
         self.status_lights = [('DARKNET', True), ('TOR', True), ('VPN', False),
                               ('CRYPTO', True)]
 
         # режимы атаки — как радиокнопки в legacy
         self.mode_buttons: list[Button] = []
-        modes = [('🐢 Стелс', 'stealth'), ('⚡ Норм', 'normal'), ('🔥 Агрессив', 'aggressive')]
+        modes = [('Стелс', 'stealth', 'shield'), ('Норм', 'normal', 'zap'),
+                 ('Агрессив', 'aggressive', 'flame')]
         x = 16 + 24 + self._text_width(f'◆ {config.TITLE}', 16) + 24 + 4 * 80 + 20
-        for label, key in modes:
+        for label, key, icon in modes:
             btn = Button(rect=pygame.Rect(x, 12, 76, 26), text=label, size=10,
-                         on_click=lambda k=key: self.set_mode(k))
+                         icon=icon, on_click=lambda k=key: self.set_mode(k))
             self.mode_buttons.append(btn)
             x += 80
 
         # кнопка атаки
         self.attack_btn = Button(
             rect=pygame.Rect(LEFT_X + 12, H - FOOTER_H - 58, LEFT_W - 24, 36),
-            text='◆ ВЗЛОМАТЬ ◆', size=14, accent=True, on_click=self.toggle_attack)
+            text='ВЗЛОМАТЬ', size=14, accent=True, icon='terminal',
+            on_click=self.toggle_attack)
 
     def _text_width(self, text: str, size: int) -> int:
         return self.book.size(text, size, chain=['jetbrains_bold', 'symbols', 'emoji'])[0]
@@ -231,7 +238,7 @@ class App:
                              self.glitches_cb, self.calc_cb]
         self.menu_buttons = [
             Button(rect=pygame.Rect(px + panel_w - 140, y, 110, 28),
-                   text='💾 Сохранить', size=11, accent=True,
+                   text='Сохранить', size=11, accent=True, icon='save',
                    on_click=self.save_and_close),
             Button(rect=pygame.Rect(px + 30, y, 100, 28),
                    text='Закрыть', size=11,
@@ -537,7 +544,9 @@ class App:
                 self.open_menu()
                 return True
             if rects['save'].collidepoint(pos):
-                self._pause_save()
+                mode = getattr(self, 'selected_mode', 'sandbox') or 'sandbox'
+                slot = self.current_slot[1] if self.current_slot else 1
+                self._begin_save_name(mode, slot, open_game_after_save=False)
                 return True
             if rects['load'].collidepoint(pos):
                 self.pause_open = False
@@ -566,20 +575,47 @@ class App:
                 return True
         return False
 
-    def _pause_save(self):
-        """Сохранить прогресс в текущий слот (или в sandbox:1)."""
-        try:
-            mode = getattr(self, 'selected_mode', 'sandbox') or 'sandbox'
-            slot = 1
-            if self.current_slot:
-                mode, slot = self.current_slot
-            saves.save_slot(mode, slot, self.player)
-            # также синхронизируем основной профиль
-            self.player.save()
-            self.log_line(f'💾 Сохранено в {mode}:{slot}', 'success')
+    def _begin_save_name(self, mode: str, slot: int,
+                         open_game_after_save: bool = False) -> None:
+        """Каждая запись слота запрашивает отдельный, уникальный ник."""
+        self.pending_save = (mode, slot, open_game_after_save)
+        self.save_name_active = True
+        self.save_name_input = ''
+        self.save_name_error = ''
+
+    def _cancel_save_name(self) -> None:
+        self.save_name_active = False
+        self.pending_save = None
+        self.save_name_input = ''
+        self.save_name_error = ''
+
+    def _commit_save_name(self) -> bool:
+        name = self.save_name_input.strip()
+        if not name:
+            self.save_name_error = 'Введи никнейм для сохранения.'
+            return False
+        mode, slot, open_game = self.pending_save
+        if saves.name_is_taken(name, exclude=(mode, slot)):
+            self.save_name_error = 'Этот никнейм уже занят. Выбери другой.'
+            return False
+        self.player.name = name[:32]
+        if not saves.save_slot(mode, slot, self.player):
+            self.save_name_error = 'Не удалось сохранить игру.'
+            return False
+        self.player.save()
+        self.current_slot = (mode, slot)
+        self.save_name_active = False
+        self.pending_save = None
+        self.save_name_error = ''
+        if open_game:
+            self._load_slot(mode, slot)
+            self.slots_open = False
+            self.mode_select_open = False
+            self.show_main_menu = False
+        else:
+            self.log_line(f'Сохранено в {mode}:{slot} под ником {name[:32]}', 'success')
             self.pause_open = False
-        except Exception as exc:
-            self.log_line(f'⚠ Сохранение не удалось: {exc}', 'error')
+        return True
 
     def _export_log(self) -> None:
         """Сохранить экспортируемый лог в системной папке данных."""
@@ -627,6 +663,25 @@ class App:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 self.running = False
+                continue
+
+            if self.save_name_active:
+                if event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_ESCAPE:
+                        self._cancel_save_name()
+                    elif event.key == pygame.K_RETURN:
+                        self._commit_save_name()
+                    elif event.key == pygame.K_BACKSPACE:
+                        self.save_name_input = self.save_name_input[:-1]
+                    elif event.unicode and event.unicode.isprintable() and len(self.save_name_input) < 20:
+                        self.save_name_input += event.unicode
+                elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                    pos = self._logical(event)
+                    rects = self._save_name_rect()
+                    if rects['save'].collidepoint(pos):
+                        self._commit_save_name()
+                    elif rects['cancel'].collidepoint(pos):
+                        self._cancel_save_name()
                 continue
 
             # ── ввод имени при первом запуске ──
@@ -677,13 +732,6 @@ class App:
                     if self._handle_mode_select(event):
                         continue
                 if self.show_main_menu:
-                    # в главном меню пробел/стрелки меняют фон
-                    if event.type == pygame.KEYDOWN and event.key in (pygame.K_SPACE, pygame.K_RIGHT, pygame.K_LEFT):
-                        if event.key == pygame.K_SPACE or event.key == pygame.K_RIGHT:
-                            self.menu_bg.next()
-                        else:
-                            self.menu_bg.prev()
-                        continue
                     if self._handle_main_menu(event):
                         continue
 
@@ -1027,8 +1075,8 @@ class App:
                 self._draw_menu(surf, W, H)
             if self.typing_name:
                 self._draw_name_prompt(surf, W, H)
-            # подсказка смены фона
-            self._draw_menu_bg_hint(surf, W, H)
+            if self.save_name_active:
+                self._draw_save_name_prompt(surf, W, H)
             self.screen.blit_to_window()
             if self.glitch_shift:
                 self._apply_glitch()
@@ -1055,6 +1103,8 @@ class App:
             self.minigame.draw(surf, W, H, self.theme, self.book)
         if self.typing_name:
             self._draw_name_prompt(surf, W, H)
+        if self.save_name_active:
+            self._draw_save_name_prompt(surf, W, H)
         if self.filter_open:
             self._draw_filter(surf, W, H)
 
@@ -1104,7 +1154,8 @@ class App:
         pygame.draw.line(surf, theme['border'], (8, HEADER_H), (W - 8, HEADER_H))
 
     def _mode_of(self, btn: Button) -> str:
-        for label, key in [('🐢', 'stealth'), ('⚡', 'normal'), ('🔥', 'aggressive')]:
+        for label, key in [('Стелс', 'stealth'), ('Норм', 'normal'),
+                           ('Агрессив', 'aggressive')]:
             if btn.text.startswith(label):
                 return key
         return 'normal'
@@ -1125,7 +1176,8 @@ class App:
         self.log.draw(surf, theme, book)
 
         # кнопка атаки (внутри левой панели)
-        self.attack_btn.text = '⏹ СТОП' if self.attack else '◆ ВЗЛОМАТЬ ◆'
+        self.attack_btn.text = 'СТОП' if self.attack else 'ВЗЛОМАТЬ'
+        self.attack_btn.icon = 'pause' if self.attack else 'terminal'
         self.attack_btn.accent = not self.attack
         self.attack_btn.draw(surf, theme, book)
 
@@ -1175,15 +1227,13 @@ class App:
             img = book.render(self.targets.filter_text, 11, theme['fg_main'])
             surf.blit(img, (box.x + 6, box.centery - img.get_height() // 2))
         else:
-            # иконка поменьше, чтобы не казалась огромной
-            icon = book.render('⌕', 10, theme['muted'])
+            draw_icon(surf, 'search', pygame.Rect(box.x + 6, box.centery - 7, 14, 14),
+                      theme['muted'], width=1)
             txt = book.render(' поиск…', 10, theme['muted'])
-            surf.blit(icon, (box.x + 6, box.centery - icon.get_height() // 2))
-            surf.blit(txt, (box.x + 6 + icon.get_width() + 2, box.centery - txt.get_height() // 2))
-            img = icon  # для курсора — ширина иконки
+            surf.blit(txt, (box.x + 22, box.centery - txt.get_height() // 2))
         if self.search_active and int(self.time * 2) % 2 == 0:
             # курсор после текста/иконки
-            cx = box.x + 6 + (book.render(self.targets.filter_text, 11, theme['fg_main']).get_width() if self.targets.filter_text else icon.get_width() + 2 + txt.get_width()) + 1
+            cx = box.x + 6 + (book.render(self.targets.filter_text, 11, theme['fg_main']).get_width() if self.targets.filter_text else 16 + txt.get_width()) + 1
             pygame.draw.line(surf, theme['accent'], (cx, box.y + 5), (cx, box.bottom - 5))
 
         # кнопка фильтра рядом с поиском
@@ -1462,10 +1512,14 @@ class App:
             for idx, row in enumerate(rects['rows']):
                 if row.collidepoint(pos):
                     slot = idx + 1
-                    self._load_slot(self.selected_mode, slot)
-                    self.slots_open = False
-                    self.show_main_menu = False
-                    # после загрузки — уже в игре, лог уже наполнится
+                    info = saves.list_slots(self.selected_mode)[idx]
+                    if info.exists:
+                        self._load_slot(self.selected_mode, slot)
+                        self.slots_open = False
+                        self.show_main_menu = False
+                    else:
+                        self._begin_save_name(self.selected_mode, slot,
+                                              open_game_after_save=True)
                     return True
             if rects['back'].collidepoint(pos):
                 self.slots_open = False
@@ -1518,11 +1572,10 @@ class App:
             self.player = Player.from_dict(data['player'])
             self.player.save()  # синхронизируем основной профиль тоже
         else:
-            # новый слот — сброс к дефолту, но имя оставляем
-            name = self.player.name
-            self.player = Player(name=name)
-            self.player.save()
-            saves.save_slot(mode, slot, self.player)
+            # Пустой слот нельзя создавать автоматом: каждый новый сейв
+            # должен пройти через обязательный ввод уникального никнейма.
+            self._begin_save_name(mode, slot, open_game_after_save=True)
+            return
         self.current_slot = (mode, slot)
         self.show_main_menu = False
         # сбросить состояние игры под новый слот
@@ -1782,6 +1835,58 @@ class App:
         hint = book.render('Введи имя и нажми Enter', 10, theme['muted'])
         surf.blit(hint, (box.centerx - hint.get_width() // 2, box.bottom - 34))
 
+    def _save_name_rect(self):
+        w, h = 500, 260
+        box = pygame.Rect((config.LOGICAL_W - w) // 2,
+                          (config.LOGICAL_H - h) // 2, w, h)
+        return {
+            'panel': box,
+            'field': pygame.Rect(box.x + 42, box.y + 88, box.width - 84, 40),
+            'save': pygame.Rect(box.x + 260, box.bottom - 54, 110, 32),
+            'cancel': pygame.Rect(box.x + 382, box.bottom - 54, 76, 32),
+        }
+
+    def _draw_save_name_prompt(self, surf, W: int, H: int) -> None:
+        theme, book = self.theme, self.book
+        dim_surface(surf, 205)
+        rects = self._save_name_rect()
+        box, field = rects['panel'], rects['field']
+        pygame.draw.rect(surf, theme['bg_dark'], box)
+        pygame.draw.rect(surf, theme['accent'], box, 2)
+        title = book.render('НОВОЕ ИМЯ СОХРАНЕНИЯ', 17, theme['accent'],
+                            chain=['jetbrains_bold', 'symbols'])
+        surf.blit(title, (box.centerx - title.get_width() // 2, box.y + 24))
+        subtitle = book.render('Каждому сохранению нужен уникальный никнейм',
+                               10, theme['fg_dim'])
+        surf.blit(subtitle, (box.centerx - subtitle.get_width() // 2, box.y + 55))
+        pygame.draw.rect(surf, theme['bg_medium'], field)
+        pygame.draw.rect(surf, theme['accent'], field, 1)
+        text = book.render(self.save_name_input, 17, theme['fg_main'])
+        surf.blit(text, (field.x + 12, field.centery - text.get_height() // 2))
+        if int(self.time * 2) % 2 == 0:
+            cx = min(field.right - 8, field.x + 12 + text.get_width() + 2)
+            pygame.draw.line(surf, theme['accent'], (cx, field.y + 8),
+                             (cx, field.bottom - 8))
+        if self.save_name_error:
+            error = book.render(self.save_name_error, 10, theme['error'])
+            surf.blit(error, (box.centerx - error.get_width() // 2, box.y + 142))
+        else:
+            hint = book.render('Enter — сохранить  ·  Esc — отмена', 9, theme['muted'])
+            surf.blit(hint, (box.centerx - hint.get_width() // 2, box.y + 142))
+        for key, label, icon_name in (('save', 'Сохранить', 'save'),
+                                      ('cancel', 'Отмена', None)):
+            rect = rects[key]
+            hover = rect.collidepoint(self.screen.to_logical(pygame.mouse.get_pos()))
+            pygame.draw.rect(surf, theme['bg_light'] if hover else theme['bg_medium'], rect)
+            pygame.draw.rect(surf, theme['accent'] if key == 'save' or hover else theme['border'], rect, 1)
+            img = book.render(label, 10, theme['accent'] if key == 'save' else theme['fg_main'])
+            if icon_name:
+                draw_icon(surf, icon_name, pygame.Rect(rect.x + 9, rect.y + 8, 16, 16), theme['accent'])
+                surf.blit(img, (rect.x + 31, rect.centery - img.get_height() // 2))
+            else:
+                surf.blit(img, (rect.centerx - img.get_width() // 2,
+                                rect.centery - img.get_height() // 2))
+
     # ── главное меню / выбор режима / слоты / фильтр ───────────────────
     def _draw_main_menu(self, surf, W: int, H: int) -> None:
         theme, book = self.theme, self.book
@@ -1797,12 +1902,20 @@ class App:
         # кнопки
         for key in ('play', 'settings', 'exit'):
             rect = rects[key]
-            label = {'play':'▶ Играть', 'settings':'⚙ Настройки', 'exit':'✖ Выйти'}[key]
+            label = {'play':'Играть', 'settings':'Настройки', 'exit':'Выйти'}[key]
+            icon = {'play':'play', 'settings':'settings', 'exit':'log-out'}[key]
             accent = (key == 'play')
-            pygame.draw.rect(surf, theme['bg_medium'] if key!='play' else theme['bg_light'], rect)
-            pygame.draw.rect(surf, theme['accent'] if accent else theme['border'], rect, 1)
-            img = book.render(label, 14, theme['accent'] if accent else theme['fg_main'])
-            surf.blit(img, (rect.centerx - img.get_width()//2, rect.centery - img.get_height()//2))
+            hover = rect.collidepoint(self.screen.to_logical(pygame.mouse.get_pos()))
+            pygame.draw.rect(surf, theme['bg_light'] if accent or hover else theme['bg_medium'], rect)
+            pygame.draw.rect(surf, theme['accent'] if accent or hover else theme['border'], rect, 1)
+            color = theme['accent'] if accent else theme['fg_main']
+            img = book.render(label, 14, color)
+            icon_size = 18
+            total_w = icon_size + 10 + img.get_width()
+            sx = rect.centerx - total_w // 2
+            draw_icon(surf, icon, pygame.Rect(sx, rect.centery - icon_size // 2,
+                                              icon_size, icon_size), color)
+            surf.blit(img, (sx + icon_size + 10, rect.centery - img.get_height()//2))
 
     def _draw_mode_select(self, surf, W: int, H: int) -> None:
         theme, book = self.theme, self.book
@@ -1917,39 +2030,39 @@ class App:
         r = rects['panel']
         pygame.draw.rect(surf, theme['bg_dark'], r)
         pygame.draw.rect(surf, theme['accent'], r, 2)
-        title = book.render('⏸ ПАУЗА', 20, theme['accent'], chain=['jetbrains_bold', 'symbols', 'emoji'])
-        surf.blit(title, (r.centerx - title.get_width() // 2, r.y + 14))
+        title = book.render('ПАУЗА', 20, theme['accent'], chain=['jetbrains_bold', 'symbols'])
+        draw_icon(surf, 'pause', pygame.Rect(r.centerx - 70, r.y + 17, 20, 20), theme['accent'])
+        surf.blit(title, (r.centerx - title.get_width() // 2 + 12, r.y + 14))
         sub = book.render('ESC — продолжить', 9, theme['muted'])
         surf.blit(sub, (r.centerx - sub.get_width() // 2, r.y + 40))
         labels = {
-            'resume': '▶ Продолжить',
-            'settings': '⚙ Настройки',
-            'save': '💾 Сохранить',
-            'load': '📂 Загрузить',
-            'menu': '⌂ В главное меню',
-            'desktop': '✖ На рабочий стол',
+            'resume': ('Продолжить', 'play'),
+            'settings': ('Настройки', 'settings'),
+            'save': ('Сохранить', 'save'),
+            'load': ('Загрузить', 'folder-open'),
+            'menu': ('В главное меню', 'house'),
+            'desktop': ('На рабочий стол', 'log-out'),
         }
+        mouse = self.screen.to_logical(pygame.mouse.get_pos())
         for key, rect in rects.items():
             if key == 'panel':
                 continue
             accent = (key == 'resume')
-            pygame.draw.rect(surf, theme['bg_light'] if accent else theme['bg_medium'], rect)
-            pygame.draw.rect(surf, theme['accent'] if accent else theme['border'], rect, 1)
-            img = book.render(labels[key], 12, theme['accent'] if accent else theme['fg_main'])
-            surf.blit(img, (rect.centerx - img.get_width() // 2, rect.centery - img.get_height() // 2))
-
-    def _draw_menu_bg_hint(self, surf, W: int, H: int) -> None:
-        theme, book = self.theme, self.book
-        from .menu_backgrounds import NAMES as BG_NAMES
-        n = len(BG_NAMES)
-        txt = f'фон: {self.menu_bg.name} [{self.menu_bg.idx + 1}/{n}]  —  ПРОБЕЛ / ←→ — сменить  •  авто каждые 11 c'
-        img = book.render(txt, 9, theme['muted'])
-        # полупрозрачная подложка
-        pad = 6
-        bg_rect = pygame.Rect(W // 2 - img.get_width() // 2 - pad, H - 18, img.get_width() + pad * 2, 14)
-        pygame.draw.rect(surf, theme['bg_dark'], bg_rect)
-        pygame.draw.rect(surf, theme['border'], bg_rect, 1)
-        surf.blit(img, (bg_rect.x + pad, bg_rect.y + 1))
+            hovered = rect.collidepoint(mouse)
+            fill = theme['bg_light'] if accent or hovered else theme['bg_medium']
+            border = theme['accent'] if accent or hovered else theme['border']
+            pygame.draw.rect(surf, fill, rect)
+            pygame.draw.rect(surf, border, rect, 1)
+            label, icon = labels[key]
+            color = theme['accent'] if accent else theme['fg_main']
+            img = book.render(label, 12, color)
+            icon_size, gap = 18, 9
+            total_w = icon_size + gap + img.get_width()
+            start_x = rect.centerx - total_w // 2
+            draw_icon(surf, icon, pygame.Rect(start_x, rect.centery - icon_size // 2,
+                                              icon_size, icon_size), color)
+            surf.blit(img, (start_x + icon_size + gap,
+                            rect.centery - img.get_height() // 2))
 
 
 def main() -> int:
