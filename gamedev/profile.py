@@ -14,10 +14,10 @@ from pathlib import Path
 from .paths import PROFILE_PATH
 
 SKILLS = {
-    'hacking_speed': ('🚀 Скорость взлома', 'Ускоряет симуляцию', 1.0),
-    'minigame_difficulty': ('🎮 Лёгкость мини-игр', 'Проще мини-игры', 1.0),
-    'earning_rate': ('💰 Доход', 'Больше денег', 1.5),
-    'stealth': ('👻 Скрытность', 'Дольше не палят', 1.2),
+    'hacking_speed': ('[icon:rocket] Скорость взлома', 'Ускоряет симуляцию', 1.0),
+    'minigame_difficulty': ('[icon:gamepad-2] Лёгкость мини-игр', 'Проще мини-игры', 1.0),
+    'earning_rate': ('[icon:coins] Доход', 'Больше денег', 1.5),
+    'stealth': ('[icon:ghost] Скрытность', 'Дольше не палят', 1.2),
 }
 
 MAX_LEVEL = 10

@@ -44,7 +44,7 @@ STATUS_WORDS = {'OPEN': 'OPEN', 'CLOSED': 'CLOSED', 'FILTERED': 'FILTERED'}
 
 @dataclass
 class LogLine:
-    """Одна строка лога: текст + тип (тип → цвет) + время."""
+    """Одна строка лога: текст + тип (тип задаёт цвет) + время."""
     text: str
     kind: str = 'info'
     clock: str = ''
@@ -187,14 +187,14 @@ class Attack:
         target = self.current_target
         self._log('', 'info')
         self._log('─' * 40, 'info')
-        self._log(f'  ◆ [{self.idx + 1}/{len(self.targets)}] {target}', 'header')
+        self._log(f'  [icon:diamond] [{self.idx + 1}/{len(self.targets)}] {target}', 'header')
         self._log('─' * 40, 'info')
         self.status = f'Атакую {self.current_name}'
 
         if '127.0.0.1' in target or 'localhost' in target:
             self._log('', 'info')
-            self._log('  🤔 Ты взламываешь сам себя!', 'warning')
-            self._log('  🤔 Это... интересная стратегия', 'warning')
+            self._log('  [icon:brain] Ты взламываешь сам себя!', 'warning')
+            self._log('  [icon:brain] Это... интересная стратегия', 'warning')
 
     def _set_progress(self, value: float) -> None:
         self.progress = max(0.0, min(100.0, value))
@@ -234,7 +234,7 @@ class Attack:
             if self._substep == 0:
                 self._log('', 'info')
                 self._log('  [1/5] Разведка', 'warning')
-                self._log(f'  DNS: {self.current_name} → {self._ip}', 'info')
+                self._log(f'  DNS: {self.current_name} [icon:arrow-right] {self._ip}', 'info')
                 self._substep = 1
                 self._wait = 0.3 * p.delay_mult
             elif self._substep == 1:
@@ -268,7 +268,7 @@ class Attack:
                 self._wait = self.rng.uniform(0.01, 0.06) * p.delay_mult
                 return
             found = self.rng.randint(3, 10)
-            self._log(f'  ✓ Найдено {found} портов', 'success')
+            self._log(f'  [icon:check] Найдено {found} портов', 'success')
             self._set_progress(base + per_target * 0.25)
             self.phase = 'minigame'
             self._substep = 0
@@ -281,7 +281,7 @@ class Attack:
                 self._substep = 1
                 if self.rng.randint(1, 100) <= chance:
                     self._log('', 'info')
-                    self._log('  ⚠ ЗАЩИТА ОБНАРУЖЕНА — требуется обход!', 'minigame')
+                    self._log('  [icon:triangle-alert] ЗАЩИТА ОБНАРУЖЕНА — требуется обход!', 'minigame')
                     self.minigame = True     # сигнал приложению: запускай игру
                     return                   # ждём resolve_minigame()
                 # защиты нет — идём дальше без игры
@@ -306,7 +306,7 @@ class Attack:
                         self._log(self._calc(), 'calc')
                 if self.rng.random() < 0.2:
                     self._log(f'    {self.rng.choice(gamedata.FAKE_ERRORS)}', 'error')
-                    self._log('    ✓ Обход!', 'success')
+                    self._log('    [icon:check] Обход!', 'success')
                 if p.log_detail == 'high' and self.rng.random() < 0.4:
                     for _ in range(self.rng.randint(5, 10)):
                         self._log(f'      0x{self._hex()}', 'fast')
@@ -326,10 +326,10 @@ class Attack:
                 self._substep = 1
                 self._wait = 0.0
                 return
-            messages = [f'Shell → {self._ip}:4444', 'Привилегии: root',
+            messages = [f'Shell [icon:arrow-right] {self._ip}:4444', 'Привилегии: root',
                         'Файловая система: ДА', 'База данных: ДА']
             if self._substep <= len(messages):
-                self._log(f'    ✓ {messages[self._substep - 1]}', 'success')
+                self._log(f'    [icon:check] {messages[self._substep - 1]}', 'success')
                 self._substep += 1
                 self._wait = 0.2 * p.delay_mult
                 return
@@ -347,16 +347,16 @@ class Attack:
                 self._wait = 0.0
                 return
             if self._substep <= p.data_count:
-                self._log(f'    ↓ {self._data_line()}', 'data')
+                self._log(f'    [icon:arrow-down] {self._data_line()}', 'data')
                 if self.show_calculations and self.rng.random() < 0.3:
                     self._log(self._calc(), 'calc')
                 self._substep += 1
                 self._wait = self.rng.uniform(0.01, 0.1) * p.delay_mult
                 return
             self._log('', 'info')
-            self._log(f'  ✓ {self.current_name} ВЗЛОМАН!', 'success')
+            self._log(f'  [icon:check] {self.current_name} ВЗЛОМАН!', 'success')
             gb = round(self.rng.uniform(0.5, 50), 1)
-            self._log(f'  ✓ Данные: {gb:.1f} GB', 'success')
+            self._log(f'  [icon:check] Данные: {gb:.1f} GB', 'success')
             self.completed += 1
             self.stolen_gb += gb
             self._finish_target(skipped=False)
@@ -368,12 +368,12 @@ class Attack:
         """Приложение сообщает исход мини-игры."""
         self.minigame = None
         if won:
-            self._log('  ✓ Защита обойдена!', 'success')
+            self._log('  [icon:check] Защита обойдена!', 'success')
             self.phase = 'exploit'
             self._substep = 0
             self._wait = 0.2 * self.params.delay_mult
         else:
-            self._log('  ✗ Провал! Цель ускользнула...', 'error')
+            self._log('  [icon:x] Провал! Цель ускользнула...', 'error')
             self.failed += 1
             self._finish_target(skipped=True)
 
@@ -418,5 +418,5 @@ class Attack:
             self._log('  Украдено:', 'success')
             self._log(f'    • Данных: {self.stolen_gb:.1f} GB', 'data')
             self._log(f'    • Паролей: {self.rng.randint(1000, 999999)}', 'data')
-            self._log(f'    • Котиков: {self.rng.randint(1, 42)} 🐱', 'data')
+            self._log(f'    • Котиков: {self.rng.randint(1, 42)} [icon:cat]', 'data')
         self.status = f'Взломано {self.completed}, провалено {self.failed}'

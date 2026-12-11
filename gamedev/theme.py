@@ -1,4 +1,4 @@
-"""Работа с темами: hex → RGB, кэш цветов + затемнение поверхности."""
+"""Работа с темами: преобразование hex в RGB, кэш цветов + затемнение поверхности."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from . import config
 
 
 def hex_to_rgb(value: str) -> tuple[int, int, int]:
-    """'#00ff00' → (0, 255, 0)."""
+    """'#00ff00' преобразуется в (0, 255, 0)."""
     value = value.lstrip('#')
     if len(value) == 3:
         value = ''.join(c * 2 for c in value)

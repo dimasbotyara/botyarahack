@@ -539,7 +539,7 @@ class MenuBackground:
 
 # ── helpers ───────────────────────────────────────────────────────────
 def _fade(color, alpha: float) -> tuple:
-    """alpha 0..1 → затемнение."""
+    """alpha 0..1, где 1 — полное затемнение."""
     if isinstance(alpha, float) and alpha <= 1.0:
         return tuple(int(c * alpha) for c in color)
     return tuple(int(c * alpha / 255) for c in color)

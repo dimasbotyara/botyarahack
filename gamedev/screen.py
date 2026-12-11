@@ -68,12 +68,12 @@ class Screen:
         return self.window.get_width() / self.logical_w
 
     def to_window(self, pos: tuple[float, float]) -> tuple[int, int]:
-        """Логические координаты → координаты окна (для мыши/кликов)."""
+        """Логические координаты в координаты окна (для мыши/кликов)."""
         s = self.scale
         return (int(pos[0] * s), int(pos[1] * s))
 
     def to_logical(self, pos: tuple[float, float]) -> tuple[int, int]:
-        """Координаты окна → логические (для попадания по кнопкам)."""
+        """Координаты окна в логические (для попадания по кнопкам)."""
         s = self.scale or 1.0
         return (int(pos[0] / s), int(pos[1] / s))
 

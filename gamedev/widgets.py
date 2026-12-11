@@ -103,7 +103,7 @@ class Button(Widget):
 
 @dataclass
 class Panel(Widget):
-    """Рамка с заголовком — как «◆ ЦЕЛИ» в старом интерфейсе."""
+    """Рамка с заголовком — как «ЦЕЛИ» в старом интерфейсе."""
 
     title: str = ''
     bg_key: str = 'bg_dark'

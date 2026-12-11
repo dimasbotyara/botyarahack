@@ -16,6 +16,7 @@ sys.path.insert(0, str(REPO))
 
 from gamedev import gamedata  # noqa: E402
 from gamedev.attack import Attack, LogLine, mode_params  # noqa: E402
+from assets.fonts.fontloader import _iconize_raw_symbols  # noqa: E402
 
 DATA_ATTRS = ('target_list', 'stupid_messages', 'fake_errors',
               'scan_messages', 'data_messages')
@@ -61,7 +62,9 @@ def test_gamedata_matches_legacy():
                      ('FAKE_ERRORS', 'fake_errors'),
                      ('SCAN_TEMPLATES', 'scan_messages'),
                      ('DATA_TEMPLATES', 'data_messages')):
-        assert getattr(gamedata, new) == legacy[old], f'{new} разъехались с legacy'
+        expected = ([_iconize_raw_symbols(item) for item in legacy[old]]
+                    if new == 'FAKE_ERRORS' else legacy[old])
+        assert getattr(gamedata, new) == expected, f'{new} разъехались с legacy'
     assert len(gamedata.TARGETS) == 81
 
 

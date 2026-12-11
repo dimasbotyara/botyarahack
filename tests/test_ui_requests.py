@@ -3,6 +3,9 @@ import pygame
 from gamedev import saves
 from gamedev.menu_backgrounds import MenuBackground
 from gamedev.profile import Player
+from assets.fonts.fontloader import FontBook
+from gamedev.attack import LogLine
+from gamedev.logpanel import LogView
 
 
 def test_save_slot_rejects_duplicate_nicknames_case_insensitively(tmp_path, monkeypatch):
@@ -62,3 +65,27 @@ def test_main_menu_arrows_and_space_no_longer_change_background():
             assert app.menu_bg.idx == initial
     finally:
         pygame.quit()
+
+
+def test_emoji_and_indicator_markers_render_as_lucide_icons():
+    pygame.init()
+    book = FontBook(pygame)
+    raw = book.render('⚠ ОПАСНО ✓', 14, (255, 255, 255))
+    marked = book.render('[icon:triangle-alert] ОПАСНО [icon:check]',
+                         14, (255, 255, 255))
+    assert raw is marked
+    assert raw.get_bounding_rect().width > 0
+    assert book.size('⚠ ОПАСНО ✓', 14) == book.size(
+        '[icon:triangle-alert] ОПАСНО [icon:check]', 14)
+    pygame.quit()
+
+
+def test_log_wrap_keeps_icon_markers_whole():
+    pygame.init()
+    book = FontBook(pygame)
+    log = LogView(pygame.Rect(0, 0, 90, 180), book, font_size=12)
+    log.append([LogLine('Warning [icon:triangle-alert] and more text', 'warning')])
+    chunks = [chunk for _, chunk in log._wrapped]
+    assert any('[icon:triangle-alert]' in chunk for chunk in chunks)
+    assert all('[icon:' not in chunk or ']' in chunk for chunk in chunks)
+    pygame.quit()
