@@ -25,7 +25,7 @@ import pygame
 
 
 class Canvas:
-    """Логические координаты → реальные пиксели поверхности-цели."""
+    """Логические координаты преобразуются в реальные пиксели поверхности-цели."""
 
     def __init__(self, target: pygame.Surface, logical_w: int, logical_h: int):
         self.real = target

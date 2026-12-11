@@ -47,7 +47,7 @@ class Minigame:
             return
         self.elapsed += dt
         if self.time_limit and self.elapsed >= self.time_limit:
-            self.lose('⏱ ВРЕМЯ ВЫШЛО')
+            self.lose('[icon:timer] ВРЕМЯ ВЫШЛО')
             return
         self.tick(dt)
 
@@ -91,7 +91,7 @@ class Minigame:
         if self.time_limit:
             urgent = self.time_left <= max(3.0, self.time_limit * 0.25)
             color = theme['error'] if urgent else theme['fg_main']
-            left = book.render(f'⏱ {int(self.time_left + 0.99)}', 14, color,
+            left = book.render(f'[icon:timer] {int(self.time_left + 0.99)}', 14, color,
                                chain=['jetbrains_bold', 'symbols', 'emoji'])
             surf.blit(left, (r.right - left.get_width() - 22, r.y + 16))
 
@@ -127,14 +127,14 @@ class Minigame:
 # ═══════════════════════════════════════════════════════════════════════
 # 1. Камень-ножницы-бумага
 # ═══════════════════════════════════════════════════════════════════════
-CHOICES = [('камень', '🪨'), ('ножницы', '✂'), ('бумага', '📄')]
+CHOICES = [('камень', '[icon:mountain]'), ('ножницы', '[icon:scissors]'), ('бумага', '[icon:file-text]')]
 BEATS = {'камень': 'ножницы', 'ножницы': 'бумага', 'бумага': 'камень'}
 
 
 @dataclass
 class RockPaperScissors(Minigame):
-    title: str = '⚠ АНТИВИРУС: КАМЕНЬ-НОЖНИЦЫ-БУМАГА'
-    hint: str = 'Победи антивирус дважды. Бот слегка предсказуем 😉'
+    title: str = '[icon:triangle-alert] АНТИВИРУС: КАМЕНЬ-НОЖНИЦЫ-БУМАГА'
+    hint: str = 'Победи антивирус дважды. Бот слегка предсказуем [icon:smile]'
     rounds_to_win: int = 2
     time_limit: float = 60.0
     player_score: int = 0
@@ -162,18 +162,18 @@ class RockPaperScissors(Minigame):
             self.message = '— Ничья'
         elif BEATS[choice] == bot:
             self.player_score += 1
-            self.message = '✓ Раунд твой'
+            self.message = '[icon:check] Раунд твой'
         else:
             self.bot_score += 1
-            self.message = '✗ Раунд антивируса'
+            self.message = '[icon:x] Раунд антивируса'
 
         if self.result is None:
             if self.player_score >= self.rounds_to_win:
                 self.result = True
-                self.result_text = '🎉 АНТИВИРУС ПОБЕЖДЁН'
+                self.result_text = '[icon:party-popper] АНТИВИРУС ПОБЕЖДЁН'
             elif self.bot_score >= self.rounds_to_win:
                 self.result = False
-                self.result_text = '💀 АНТИВИРУС ПОБЕДИЛ'
+                self.result_text = '[icon:skull] АНТИВИРУС ПОБЕДИЛ'
 
     def tick(self, dt: float) -> None:
         if self.reveal > 0:
@@ -237,7 +237,7 @@ WINS = [(0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8),
 
 @dataclass
 class TicTacToe(Minigame):
-    title: str = '⚠ ФАЙРВОЛЛ: КРЕСТИКИ-НОЛИКИ'
+    title: str = '[icon:triangle-alert] ФАЙРВОЛЛ: КРЕСТИКИ-НОЛИКИ'
     hint: str = 'Ты — X, файрволл — O. Ничья тоже считается победой'
     time_limit: float = 90.0
     board: list = field(default_factory=lambda: [''] * 9)
@@ -260,7 +260,7 @@ class TicTacToe(Minigame):
         if line:
             self.win_line = line
             self.result = True
-            self.result_text = '🎉 ФАЙРВОЛЛ ПРОБИТ'
+            self.result_text = '[icon:party-popper] ФАЙРВОЛЛ ПРОБИТ'
             return
         if '' not in self.board:
             self.result = True
@@ -291,7 +291,7 @@ class TicTacToe(Minigame):
         if line:
             self.win_line = line
             self.result = False
-            self.result_text = '💀 ФАЙРВОЛЛ ВЫСТОЯЛ'
+            self.result_text = '[icon:skull] ФАЙРВОЛЛ ВЫСТОЯЛ'
             return
         if '' not in self.board:
             self.result = True
@@ -360,7 +360,7 @@ SIMON_DIM = ['#551616', '#165522', '#162255', '#554416']
 
 @dataclass
 class SimonSays(Minigame):
-    title: str = '⚠ ШИФРОВАНИЕ: ПОВТОРИ КОД'
+    title: str = '[icon:triangle-alert] ШИФРОВАНИЕ: ПОВТОРИ КОД'
     hint: str = 'Смотри последовательность и повтори её. Три раунда.'
     time_limit: float = 90.0
     rounds_to_win: int = 3
@@ -419,15 +419,15 @@ class SimonSays(Minigame):
         self.lit, self.flash = idx, 0.16
         if idx != self.sequence[self.input_len]:
             self.result = False
-            self.result_text = '💀 КОД НЕ СОВПАЛ'
+            self.result_text = '[icon:skull] КОД НЕ СОВПАЛ'
             return
         self.input_len += 1
         if self.input_len == len(self.sequence):
             if self.round >= self.rounds_to_win:
                 self.result = True
-                self.result_text = '🎉 КАНАЛ РАСШИФРОВАН'
+                self.result_text = '[icon:party-popper] КАНАЛ РАСШИФРОВАН'
             else:
-                self.message = '✓ Верно!'
+                self.message = '[icon:check] Верно!'
                 self.next_round = True
                 self.phase = 0.6
 
@@ -484,7 +484,7 @@ WIRES = [('КРАСНЫЙ', '#ff4444', '#ffdddd'),
 
 @dataclass
 class WireDefuse(Minigame):
-    title: str = '⚠ БОМБА: ПЕРЕРЕЖЬ ПРОВОД'
+    title: str = '[icon:triangle-alert] БОМБА: ПЕРЕРЕЖЬ ПРОВОД'
     hint: str = 'Режь провод из подсказки. Ошибка — взрыв.'
     time_limit: float = 25.0
     correct: int = 0
@@ -502,10 +502,10 @@ class WireDefuse(Minigame):
         self.cut_anim = 0.0
         if idx == self.correct:
             self.result = True
-            self.result_text = '🎉 БОМБА ОБЕЗВРЕЖЕНА'
+            self.result_text = '[icon:party-popper] БОМБА ОБЕЗВРЕЖЕНА'
         else:
             self.result = False
-            self.result_text = '💥 НЕ ТОТ ПРОВОД'
+            self.result_text = '[icon:zap] НЕ ТОТ ПРОВОД'
 
     def tick(self, dt: float) -> None:
         if self.cut >= 0:
@@ -551,7 +551,7 @@ class WireDefuse(Minigame):
         box = pygame.Rect(r.x + 60, r.bottom - 108, r.width - 120, 62)
         pygame.draw.rect(surf, theme['bg_medium'], box)
         pygame.draw.rect(surf, theme['accent'], box, 1)
-        h1 = book.render('💡 ПОДСКАЗКА', 9, theme['accent'],
+        h1 = book.render('[icon:lightbulb] ПОДСКАЗКА', 9, theme['accent'],
                          chain=['jetbrains_bold', 'symbols', 'emoji'])
         surf.blit(h1, (box.centerx - h1.get_width() // 2, box.y + 8))
         h2 = book.render(f'Режь {WIRES[self.correct][0]}!', 18, theme['accent'],
@@ -568,7 +568,7 @@ CODE_PARTS = ['sudo', 'chmod', '777', 'cat', 'grep', 'awk', 'echo', 'curl',
 
 @dataclass
 class TypeCode(Minigame):
-    title: str = '⚠ АУТЕНТИФИКАЦИЯ: НАБЕРИ КОД'
+    title: str = '[icon:triangle-alert] АУТЕНТИФИКАЦИЯ: НАБЕРИ КОД'
     hint: str = 'Введи строку точно. 3 попытки, опечатки подсвечиваются.'
     time_limit: float = 40.0
     attempts: int = 3
@@ -585,16 +585,16 @@ class TypeCode(Minigame):
             return
         if self.typed.strip() == self.code:
             self.result = True
-            self.result_text = '🎉 ДОСТУП РАЗРЕШЁН'
+            self.result_text = '[icon:party-popper] ДОСТУП РАЗРЕШЁН'
             return
         self.attempts -= 1
         wrong = self._first_diff()
         self.typed = ''
         if self.attempts <= 0:
             self.result = False
-            self.result_text = '💀 ДОСТУП ЗАПРЕЩЁН'
+            self.result_text = '[icon:skull] ДОСТУП ЗАПРЕЩЁН'
         else:
-            self.message = f'✗ Ошибка в символе {wrong + 1}. Осталось: {self.attempts}'
+            self.message = f'[icon:x] Ошибка в символе {wrong + 1}. Осталось: {self.attempts}'
 
     def _first_diff(self) -> int:
         for i, ch in enumerate(self.typed):
@@ -656,7 +656,7 @@ MAZE_N = 10
 
 @dataclass
 class Maze(Minigame):
-    title: str = '⚠ ПРОКСИ-ЛАБИРИНТ'
+    title: str = '[icon:triangle-alert] ПРОКСИ-ЛАБИРИНТ'
     hint: str = 'Доведи точку до выхода. Стрелки или WASD.'
     maze: list = field(default_factory=list)
     pos: tuple = (0, 0)
@@ -716,7 +716,7 @@ class Maze(Minigame):
             del self.trail[0]
         if self.maze[nr][nc] == 3:
             self.result = True
-            self.result_text = f'🎉 ВЫХОД НАЙДЕН за {self.moves} ходов'
+            self.result_text = f'[icon:party-popper] ВЫХОД НАЙДЕН за {self.moves} ходов'
 
     def handle(self, event) -> None:
         if event.type != pygame.KEYDOWN:
@@ -760,7 +760,7 @@ class Maze(Minigame):
         pygame.draw.circle(surf, theme['accent'], (cx, cy), cell // 3 + glow)
         pygame.draw.circle(surf, theme['fg_main'], (cx, cy), cell // 3)
 
-        info = book.render(f'Ходов: {self.moves}   выход: 🔵', 11, theme['fg_dim'],
+        info = book.render(f'Ходов: {self.moves}   выход: [icon:circle]', 11, theme['fg_dim'],
                            chain=['jetbrains', 'symbols', 'emoji'])
         surf.blit(info, (r.centerx - info.get_width() // 2, oy + cell * MAZE_N + 12))
 
@@ -770,7 +770,7 @@ class Maze(Minigame):
 # ═══════════════════════════════════════════════════════════════════════
 @dataclass
 class SafeCrack(Minigame):
-    title: str = '⚠ СЕЙФ: УГАДАЙ КОД'
+    title: str = '[icon:triangle-alert] СЕЙФ: УГАДАЙ КОД'
     hint: str = 'Число от 1 до 100. Семь попыток, диапазон сужается.'
     time_limit: float = 0.0
     secret: int = 0
@@ -790,27 +790,27 @@ class SafeCrack(Minigame):
         try:
             guess = int(self.typed)
         except ValueError:
-            self.message = '⚠ Нужно число'
+            self.message = '[icon:triangle-alert] Нужно число'
             return
         self.typed = ''
         if not 1 <= guess <= 100:
-            self.message = '⚠ Только 1–100'
+            self.message = '[icon:triangle-alert] Только 1–100'
             return
         self.attempts -= 1
         if guess == self.secret:
             self.result = True
-            self.result_text = f'🎉 СЕЙФ ОТКРЫТ (код {self.secret})'
+            self.result_text = f'[icon:party-popper] СЕЙФ ОТКРЫТ (код {self.secret})'
             return
         self.history.append(guess)
         if guess < self.secret:
             self.lo = max(self.lo, guess + 1)
-            self.message = f'↑ Больше (больше {guess})'
+            self.message = f'[icon:arrow-up] Больше (больше {guess})'
         else:
             self.hi = min(self.hi, guess - 1)
-            self.message = f'↓ Меньше (меньше {guess})'
+            self.message = f'[icon:arrow-down] Меньше (меньше {guess})'
         if self.attempts <= 0:
             self.result = False
-            self.result_text = f'💀 НЕ УГАДАЛ (было {self.secret})'
+            self.result_text = f'[icon:skull] НЕ УГАДАЛ (было {self.secret})'
 
     def handle(self, event) -> None:
         if event.type != pygame.KEYDOWN or self.result is not None:
@@ -862,7 +862,7 @@ class SafeCrack(Minigame):
 # ═══════════════════════════════════════════════════════════════════════
 @dataclass
 class MathGame(Minigame):
-    title: str = '⚠ КРИПТОЗАЩИТА: РЕШИ ПРИМЕРЫ'
+    title: str = '[icon:triangle-alert] КРИПТОЗАЩИТА: РЕШИ ПРИМЕРЫ'
     hint: str = 'Пять примеров, 45 секунд. Ошибка — новый пример.'
     time_limit: float = 45.0
     needed: int = 5
@@ -900,14 +900,14 @@ class MathGame(Minigame):
         self.typed = ''
         if value == self.answer:
             self.solved += 1
-            self.message = '✓ Верно'
+            self.message = '[icon:check] Верно'
             if self.solved >= self.needed:
                 self.result = True
-                self.result_text = '🎉 КРИПТОЗАЩИТА ПРОБИТА'
+                self.result_text = '[icon:party-popper] КРИПТОЗАЩИТА ПРОБИТА'
                 return
             self.problem, self.answer = self._generate()
         else:
-            self.message = f'✗ Было {self.answer}'
+            self.message = f'[icon:x] Было {self.answer}'
             self.problem, self.answer = self._generate()
 
     def handle(self, event) -> None:
@@ -945,7 +945,7 @@ class MathGame(Minigame):
 
         if self.message:
             msg = book.render(self.message, 11,
-                              theme['accent'] if '✓' in self.message else theme['error'])
+                              theme['accent'] if '[icon:check]' in self.message else theme['error'])
             surf.blit(msg, (r.centerx - msg.get_width() // 2, field.bottom + 16))
         tip = book.render('Enter — ответ', 9, theme['muted'])
         surf.blit(tip, (r.centerx - tip.get_width() // 2, r.bottom - 40))

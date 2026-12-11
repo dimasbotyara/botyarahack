@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 from collections import OrderedDict
+import re
 
 import pygame
 
@@ -70,25 +71,38 @@ class LogView:
         per_line = max(8, width // self._char_w)
 
         wrapped: list[tuple[LogLine, str]] = []
+        marker_re = re.compile(r'\[icon:[a-z0-9-]+\]')
         for line in self.lines:
             text = line.text
             if not text:
                 wrapped.append((line, ''))
                 continue
-            if len(text) <= per_line:
+            # Marker SVG — единый visual glyph: не режем `[icon:name]`
+            # посередине, иначе его литерал попадёт в лог вместо иконки.
+            protected = {}
+            def protect(match):
+                key = chr(0xE000 + len(protected))
+                protected[key] = match.group(0)
+                return key
+            safe_text = marker_re.sub(protect, text)
+
+            def restore(chunk):
+                return ''.join(protected.get(char, char) for char in chunk)
+
+            if len(safe_text) <= per_line:
                 wrapped.append((line, text))
                 continue
             # мягкий перенос по словам
-            rest = text
+            rest = safe_text
             while rest:
                 if len(rest) <= per_line:
-                    wrapped.append((line, rest))
+                    wrapped.append((line, restore(rest)))
                     break
                 chunk = rest[:per_line]
                 cut = chunk.rfind(' ')
                 if cut < per_line // 2:      # нет пробела — режем по символам
                     cut = per_line
-                wrapped.append((line, rest[:cut]))
+                wrapped.append((line, restore(rest[:cut])))
                 rest = rest[cut:].lstrip(' ') if cut < per_line else rest[cut:]
         self._wrapped = wrapped
         self._dirty_wrap = False
@@ -178,7 +192,7 @@ class LogView:
 
         # индикатор «ты не внизу»
         if self.scroll and total > self.visible_rows:
-            badge = book.render(f'↓ {self.scroll}', 9, theme['bg_dark'])
+            badge = book.render(f'[icon:arrow-down] {self.scroll}', 9, theme['bg_dark'])
             pad = 6
             box = pygame.Rect(r.right - badge.get_width() - pad * 2 - 10,
                               r.bottom - 20, badge.get_width() + pad * 2, 15)

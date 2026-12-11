@@ -33,7 +33,7 @@ class Settings:
 
     # ── валидация ────────────────────────────────────────────────────
     def normalized(self) -> 'Settings':
-        """Возвращает копию с исправленными полями (мусор → дефолт)."""
+        """Возвращает копию с исправленными полями (мусор заменяется дефолтом)."""
         return Settings(
             theme=self.theme if self.theme in VALID_THEMES else 'matrix',
             minigame_chance=_clamp_int(self.minigame_chance, 10, 100, 20),

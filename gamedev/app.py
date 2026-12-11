@@ -153,7 +153,7 @@ class App:
         self.mode_buttons: list[Button] = []
         modes = [('Стелс', 'stealth', 'shield'), ('Норм', 'normal', 'zap'),
                  ('Агрессив', 'aggressive', 'flame')]
-        x = 16 + 24 + self._text_width(f'◆ {config.TITLE}', 16) + 24 + 4 * 80 + 20
+        x = 16 + 24 + self._text_width(f'[icon:diamond] {config.TITLE}', 16) + 24 + 4 * 80 + 20
         for label, key, icon in modes:
             btn = Button(rect=pygame.Rect(x, 12, 76, 26), text=label, size=10,
                          icon=icon, on_click=lambda k=key: self.set_mode(k))
@@ -257,7 +257,7 @@ class App:
             LogLine('═' * 50, 'header', stamp),
             LogLine('', 'info', stamp),
             LogLine('  Все модули загружены', 'success', stamp),
-            LogLine('  Режимы: 🐢Стелс | ⚡Норм | 🔥Агрессив', 'info', stamp),
+            LogLine('  Режимы: [icon:turtle]Стелс | [icon:zap]Норм | [icon:flame]Агрессив', 'info', stamp),
             LogLine('  Выбери цели слева и жми ВЗЛОМАТЬ', 'info', stamp),
             LogLine('', 'info', stamp),
         ]
@@ -292,14 +292,14 @@ class App:
         if self.attack and not self.attack.finished:
             self.attack.finished = True       # мгновенное прерывание
             self.log_line('', 'info')
-            self.log_line('⚠ ПРЕРВАНО!', 'error')
+            self.log_line('[icon:triangle-alert] ПРЕРВАНО!', 'error')
             self.attack = None
             self.paused = False
             return
 
         targets = self._pick_targets()
         if self.typing_name:
-            self.log_line('⚠ Сначала введи имя хакера', 'warning')
+            self.log_line('[icon:triangle-alert] Сначала введи имя хакера', 'warning')
             return
         self.attack = Attack(
             targets=targets,
@@ -316,7 +316,7 @@ class App:
         if chosen:
             return chosen
         target = random.choice(self.targets.items or gamedata.TARGETS)
-        self.log_line('⚠ Цель не выбрана, атакую случайную', 'warning')
+        self.log_line('[icon:triangle-alert] Цель не выбрана, атакую случайную', 'warning')
         return [target]
 
     def _pump_glitch(self, dt: float) -> None:
@@ -358,7 +358,7 @@ class App:
         if self.attack is not None and self.attack.minigame:
             self.minigame = make_game(self.attack.current_target,
                                       rng=self.minigame_rng)
-            self.log_line(f'  ⚠ ИГРА: {self.minigame.title.split(":")[0].strip()}', 'minigame')
+            self.log_line(f'  [icon:triangle-alert] ИГРА: {self.minigame.title.split(":")[0].strip()}', 'minigame')
 
     def _close_minigame(self) -> None:
         """Мини-игра закончилась — сообщаем движку и убираем окно."""
@@ -628,9 +628,9 @@ class App:
             export_dir.mkdir(parents=True, exist_ok=True)
             content = '\n'.join(ln.text for ln in self.log.lines) or 'Лог пока пуст.'
             path.write_text(content, encoding='utf-8')
-            self.log_line(f'💾 Лог сохранён: {path}', 'success')
+            self.log_line(f'[icon:save] Лог сохранён: {path}', 'success')
         except OSError as exc:
-            self.log_line(f'⚠ Не удалось сохранить лог: {exc}', 'error')
+            self.log_line(f'[icon:triangle-alert] Не удалось сохранить лог: {exc}', 'error')
 
     # ── главный цикл ─────────────────────────────────────────────────────
     def run(self) -> int:
@@ -832,7 +832,7 @@ class App:
                     continue
                 if event.key == pygame.K_SPACE and self.attack and not self.menu_open and not self.pause_open:
                     self.paused = not self.paused
-                    self.log_line('⏸ Пауза' if self.paused else '▶ Продолжаю', 'warning')
+                    self.log_line('[icon:pause] Пауза' if self.paused else '[icon:play] Продолжаю', 'warning')
                     continue
                 if event.key == pygame.K_F11:
                     # F11 — тоггл фуллскрина в любой момент (в меню не сейвим)
@@ -926,7 +926,7 @@ class App:
                 if self._targets_dragging:
                     self._update_targets_from_y(self._logical(event)[1])
                     continue
-            # ── кликабельный бейдж лога «↓ N» ──
+            # ── кликабельный бейдж прокрутки лога ──
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 br = self._log_badge_rect()
                 if br and br.collidepoint(self._logical(event)):
@@ -976,7 +976,7 @@ class App:
         self.player.name = name
         self.player.save()
         self.typing_name = False
-        self.log_line(f"▶ Хакер '{name}' в сети", 'success')
+        self.log_line(f"[icon:play] Хакер '{name}' в сети", 'success')
         self._welcome()
 
     # ── цели ────────────────────────────────────────────────────────────
@@ -1025,10 +1025,10 @@ class App:
                 if btn.collidepoint(pos):
                     if self.player.upgrade(sid):
                         self.player.save()
-                        self.log_line(f'  ▲ Навык {sid} → {self.player.skills[sid]}',
+                        self.log_line(f'  [icon:arrow-up] Навык {sid} [icon:arrow-right] {self.player.skills[sid]}',
                                       'success')
                     else:
-                        self.log_line('  ⚠ Не хватает SP или денег', 'warning')
+                        self.log_line('  [icon:triangle-alert] Не хватает SP или денег', 'warning')
                     return
             if not self.skills_modal.collidepoint(pos):
                 self.skills_open = False
@@ -1127,7 +1127,7 @@ class App:
 
     def _draw_header(self, surf, W: int) -> None:
         theme, book = self.theme, self.book
-        t = book.render(f'◆ {config.TITLE}', 16, theme['fg_main'],
+        t = book.render(f'[icon:diamond] {config.TITLE}', 16, theme['fg_main'],
                         chain=['jetbrains_bold', 'symbols', 'emoji'])
         surf.blit(t, (16, 14))
 
@@ -1188,9 +1188,9 @@ class App:
         self.left_rect = pygame.Rect(LEFT_X, PANEL_TOP, LEFT_W, height)
         self.center_rect = pygame.Rect(CENTER_X, PANEL_TOP, CENTER_W, height)
         self.right_rect = pygame.Rect(RIGHT_X, PANEL_TOP, W - RIGHT_X - 8, height)
-        self.left_panel = Panel(rect=self.left_rect, title='◆ ЦЕЛИ')
-        self.center_panel = Panel(rect=self.center_rect, title='◆ КАРТА АТАК')
-        self.right_panel = Panel(rect=self.right_rect, title='◆ EXPLOIT LOG')
+        self.left_panel = Panel(rect=self.left_rect, title='[icon:diamond] ЦЕЛИ')
+        self.center_panel = Panel(rect=self.center_rect, title='[icon:diamond] КАРТА АТАК')
+        self.right_panel = Panel(rect=self.right_rect, title='[icon:diamond] EXPLOIT LOG')
 
         # поле поиска и список целей внутри левой панели
         # оставляем место под кнопку фильтра справа
@@ -1302,11 +1302,11 @@ class App:
         x = self.center_rect.x + 12
         name_label = p.name if (p.name and not self.typing_name) else '…'
         rows = [
-            (f'👤 {name_label}', 'fg_main', 12),
-            (f'💵 ${p.money}', 'accent', 12),
+            (f'[icon:user-round] {name_label}', 'fg_main', 12),
+            (f'[icon:banknote] ${p.money}', 'accent', 12),
             (f'Взломов: {p.hacks_completed}  провалов: {p.hacks_failed}', 'fg_dim', 10),
             (f'Данных: {p.data_stolen_gb:.1f} GB', 'fg_dim', 10),
-            (f'SP: {p.skill_points}  ▲ {sum(p.skills.values()) - 4} ур.', 'warning', 11),
+            (f'SP: {p.skill_points}  [icon:arrow-up] {sum(p.skills.values()) - 4} ур.', 'warning', 11),
         ]
         for text, color, size in rows:
             img = book.render(text, size, theme[color])
@@ -1318,7 +1318,7 @@ class App:
         pygame.draw.rect(surf, theme['bg_medium'], btn)
         pygame.draw.rect(surf, theme['accent'] if self.skills_hover else theme['border'],
                          btn, 1)
-        img = book.render('⚡ НАВЫКИ', 11, theme['accent'],
+        img = book.render('[icon:zap] НАВЫКИ', 11, theme['accent'],
                           chain=['jetbrains_bold', 'symbols', 'emoji'])
         surf.blit(img, (btn.centerx - img.get_width() // 2,
                         btn.centery - img.get_height() // 2))
@@ -1395,7 +1395,7 @@ class App:
         total = len(getattr(self.log, '_wrapped', []))
         if total <= self.log.visible_rows:
             return None
-        badge = self.book.render(f'↓ {self.log.scroll}', 9, self.theme['bg_dark'])
+        badge = self.book.render(f'[icon:arrow-down] {self.log.scroll}', 9, self.theme['bg_dark'])
         pad = 6
         box = pygame.Rect(self.log.rect.right - badge.get_width() - pad * 2 - 10,
                           self.log.rect.bottom - 20, badge.get_width() + pad * 2, 15)
@@ -1609,7 +1609,7 @@ class App:
         if self.minigame is not None:
             status = f'МИНИ-ИГРА · {self.minigame.title.split(":")[-1].strip()}'
         if self.paused:
-            status = '⏸ ПАУЗА — ' + status
+            status = '[icon:pause] ПАУЗА — ' + status
         img = book.render(f'СТАТУС: {status}', 11, theme['fg_main'])
         surf.blit(img, (16, top + 29))
 
@@ -1626,7 +1626,7 @@ class App:
         r = self.menu_rect
         pygame.draw.rect(surf, theme['bg_dark'], r)
         pygame.draw.rect(surf, theme['accent'], r, 1)
-        title = book.render('⚙ НАСТРОЙКИ', 18, theme['fg_main'],
+        title = book.render('[icon:settings] НАСТРОЙКИ', 18, theme['fg_main'],
                             chain=['jetbrains_bold', 'symbols', 'emoji'])
         surf.blit(title, (r.x + 24, r.y + 16))
         pygame.draw.line(surf, theme['border'], (r.x + 1, r.y + 52), (r.right - 1, r.y + 52))
@@ -1636,7 +1636,7 @@ class App:
 
         self._menu_caption(surf, f'Шанс мини-игры: {self.settings.minigame_chance}%',
                            self.chance_slider.rect)
-        preview = book.render(f'→ окно: {self.size_info.describe()}', 11, theme['muted'])
+        preview = book.render(f'[icon:arrow-right] окно: {self.size_info.describe()}', 11, theme['muted'])
         surf.blit(preview, (self.size_dd.rect.x, self.chance_slider.rect.y - 6))
         mon = book.render(f'   монитор: {self.monitor[0]}×{self.monitor[1]}', 10, theme['muted'])
         surf.blit(mon, (self.size_dd.rect.x, self.chance_slider.rect.y + 10))
@@ -1667,7 +1667,7 @@ class App:
         pygame.draw.rect(surf, theme['bg_dark'], r)
         pygame.draw.rect(surf, theme['accent'], r, 1)
 
-        title = book.render('📜 ИСТОРИЯ АТАК', 18, theme['fg_main'],
+        title = book.render('[icon:scroll-text] ИСТОРИЯ АТАК', 18, theme['fg_main'],
                             chain=['jetbrains_bold', 'symbols', 'emoji'])
         surf.blit(title, (r.x + 24, r.y + 16))
         hint = book.render('H или ESC — закрыть', 10, theme['muted'])
@@ -1716,7 +1716,7 @@ class App:
         pygame.draw.rect(surf, (0, 0, 0), r)
         pygame.draw.rect(surf, theme['accent'], r, 1)
 
-        title = book.render('🖥 DEBUG CONSOLE', 15, theme['accent'],
+        title = book.render('[icon:monitor] DEBUG CONSOLE', 15, theme['accent'],
                             chain=['jetbrains_bold', 'symbols', 'emoji'])
         surf.blit(title, (r.x + 18, r.y + 12))
         hint = book.render('F1 / ` — закрыть   ·   help — команды', 10, theme['muted'])
@@ -1752,10 +1752,10 @@ class App:
 
     # ── окно навыков ────────────────────────────────────────────────────
     SKILL_LABELS = {
-        'hacking_speed': ('🚀 Скорость взлома', 'ускоряет симуляцию'),
-        'minigame_difficulty': ('🎮 Лёгкость мини-игр', 'проще мини-игры'),
-        'earning_rate': ('💰 Доход', 'больше денег за взлом'),
-        'stealth': ('👻 Скрытность', 'дольше не палят'),
+        'hacking_speed': ('[icon:rocket] Скорость взлома', 'ускоряет симуляцию'),
+        'minigame_difficulty': ('[icon:gamepad-2] Лёгкость мини-игр', 'проще мини-игры'),
+        'earning_rate': ('[icon:coins] Доход', 'больше денег за взлом'),
+        'stealth': ('[icon:ghost] Скрытность', 'дольше не палят'),
     }
 
     def _draw_skills(self, surf, W: int, H: int) -> None:
@@ -1767,7 +1767,7 @@ class App:
         pygame.draw.rect(surf, theme['bg_dark'], r)
         pygame.draw.rect(surf, theme['accent'], r, 1)
 
-        title = book.render('⚡ НАВЫКИ ХАКЕРА', 18, theme['fg_main'],
+        title = book.render('[icon:zap] НАВЫКИ ХАКЕРА', 18, theme['fg_main'],
                             chain=['jetbrains_bold', 'symbols', 'emoji'])
         surf.blit(title, (r.x + 24, r.y + 16))
         sp = book.render(f'Доступно SP: {self.player.skill_points}', 12, theme['accent'])
@@ -1795,7 +1795,7 @@ class App:
             if level >= MAX_LEVEL:
                 label, color, border = 'MAX', theme['accent'], theme['border']
             else:
-                label = f'▲ ${cost} + 1 SP'
+                label = f'[icon:arrow-up] ${cost} + 1 SP'
                 color = theme['warning'] if can else theme['muted']
                 border = theme['accent'] if can else theme['border']
             pygame.draw.rect(surf, theme['bg_dark'], btn)
@@ -1817,7 +1817,7 @@ class App:
         pygame.draw.rect(surf, theme['bg_dark'], box)
         pygame.draw.rect(surf, theme['accent'], box, 1)
 
-        t1 = book.render('👤 ПРЕДСТАВЬСЯ, ХАКЕР', 20, theme['fg_main'],
+        t1 = book.render('[icon:user-round] ПРЕДСТАВЬСЯ, ХАКЕР', 20, theme['fg_main'],
                          chain=['jetbrains_bold', 'symbols', 'emoji'])
         surf.blit(t1, (box.centerx - t1.get_width() // 2, box.y + 26))
 
@@ -1930,7 +1930,7 @@ class App:
         btn = rects['sandbox']
         pygame.draw.rect(surf, theme['bg_medium'], btn)
         pygame.draw.rect(surf, theme['accent'], btn, 2)
-        img = book.render('⧉ Песочница', 14, theme['accent'], chain=['jetbrains_bold', 'symbols', 'emoji'])
+        img = book.render('[icon:panels-top-left] Песочница', 14, theme['accent'], chain=['jetbrains_bold', 'symbols', 'emoji'])
         surf.blit(img, (btn.centerx - img.get_width()//2, btn.y + 10))
         desc = book.render('Свободный взлом — все цели открыты', 9, theme['fg_dim'])
         surf.blit(desc, (btn.centerx - desc.get_width()//2, btn.y + 28))
@@ -1945,7 +1945,7 @@ class App:
         back = rects['back']
         pygame.draw.rect(surf, theme['bg_medium'], back)
         pygame.draw.rect(surf, theme['border'], back, 1)
-        im = book.render('← Назад', 10, theme['fg_main'])
+        im = book.render('[icon:arrow-left] Назад', 10, theme['fg_main'])
         surf.blit(im, (back.centerx - im.get_width()//2, back.centery - im.get_height()//2))
 
     def _draw_slots(self, surf, W: int, H: int) -> None:
@@ -1980,7 +1980,7 @@ class App:
         back = rects['back']
         pygame.draw.rect(surf, theme['bg_medium'], back)
         pygame.draw.rect(surf, theme['border'], back, 1)
-        im = book.render('← Назад', 10, theme['fg_main'])
+        im = book.render('[icon:arrow-left] Назад', 10, theme['fg_main'])
         surf.blit(im, (back.centerx - im.get_width()//2, back.centery - im.get_height()//2))
 
     def _draw_filter(self, surf, W: int, H: int) -> None:
@@ -2007,7 +2007,7 @@ class App:
         # кнопки
         for key in ('clear', 'done'):
             bb = rects[key]
-            txt = 'Сбросить' if key=='clear' else 'Готово ✓'
+            txt = 'Сбросить' if key=='clear' else 'Готово [icon:check]'
             pygame.draw.rect(surf, theme['bg_medium'], bb)
             pygame.draw.rect(surf, theme['accent'] if key=='done' else theme['border'], bb, 1)
             im = book.render(txt, 10, theme['accent'] if key=='done' else theme['fg_main'])

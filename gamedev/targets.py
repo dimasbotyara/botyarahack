@@ -16,7 +16,7 @@ from . import gamedata
 @dataclass
 class TargetList:
     items: list[str] = field(default_factory=lambda: list(gamedata.ALL_TARGETS))
-    queue: dict[str, int] = field(default_factory=dict)   # цель → номер
+    queue: dict[str, int] = field(default_factory=dict)   # цель — номер
     click_count: int = 0
     filter_text: str = ''
     filter_cats: set[str] = field(default_factory=set)

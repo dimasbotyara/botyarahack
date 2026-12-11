@@ -13,9 +13,30 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 import sys
 
 import pygame
+
+_ICON_MARKER = re.compile(r'\[icon:([a-z0-9-]+)\]')
+_RAW_ICON_MAP = {
+    '⏱': 'timer', '⏸': 'pause', '⚙': 'settings', '⚠': 'triangle-alert',
+    '⚡': 'zap', '✂': 'scissors', '✓': 'check', '✗': 'x',
+    '🎉': 'party-popper', '🎮': 'gamepad-2', '🐢': 'turtle', '🐱': 'cat',
+    '👤': 'user-round', '👻': 'ghost', '💀': 'skull', '💡': 'lightbulb',
+    '💥': 'zap', '💰': 'coins', '💵': 'banknote', '💾': 'save',
+    '📄': 'file-text', '📜': 'scroll-text', '🔥': 'flame', '🔵': 'circle',
+    '🖥': 'monitor', '😉': 'smile', '🚀': 'rocket', '🤔': 'brain',
+    '🪨': 'mountain', '▶': 'play', '►': 'play', '▲': 'arrow-up',
+    '◆': 'diamond', '⧉': 'panels-top-left', '←': 'arrow-left',
+    '↑': 'arrow-up', '↓': 'arrow-down', '→': 'arrow-right',
+}
+
+
+def _iconize_raw_symbols(text: str) -> str:
+    for symbol, icon_name in _RAW_ICON_MAP.items():
+        text = text.replace(symbol, f'[icon:{icon_name}]')
+    return text
 
 
 def _resource_dir() -> Path:
@@ -26,6 +47,7 @@ def _resource_dir() -> Path:
 
 
 FONTS_DIR = _resource_dir()
+ICON_DIR = FONTS_DIR.parent / 'icons' / 'lucide'
 
 # ── Шрифты, которые лежат в репозитории ──────────────────────────────────
 # Порядок в цепочке фолбэка важен: первый, у кого есть глиф, и рисует.
@@ -181,6 +203,7 @@ class FontBook:
         остаётся чётким при любом масштабе окна.
         """
         chain = chain or DEFAULT_CHAIN
+        text = _iconize_raw_symbols(text)
         key = (text, size, tuple(color), tuple(chain), round(self.render_scale, 3))
         cached = self._cache.get(key)
         if cached is not None:
@@ -194,6 +217,8 @@ class FontBook:
         return surf
 
     def _render_uncached(self, text, size, color, chain):
+        if _ICON_MARKER.search(text):
+            return self._render_with_icons(text, size, color, chain)
         pg = self.pg
         main = self._font_hd(chain[0], size)
         main_h = max(1, main.get_height())
@@ -238,12 +263,68 @@ class FontBook:
             x += s.get_width()
         return RenderedText(out, self.render_scale, self.render_scale)
 
+    def _render_with_icons(self, text, size, color, chain):
+        """Compose text and Lucide markers into one cached text surface."""
+        try:
+            from gamedev.icons import draw_icon
+        except ModuleNotFoundError:
+            # FontBook is also imported as a standalone module by font tools.
+            project_root = str(FONTS_DIR.parent.parent)
+            if project_root not in sys.path:
+                sys.path.insert(0, project_root)
+            from gamedev.icons import draw_icon
+        parts = []
+        cursor = 0
+        main_h = max(1, round(self._font_hd(chain[0], size).get_height()))
+        for match in _ICON_MARKER.finditer(text):
+            if match.start() > cursor:
+                parts.append(self._render_uncached(text[cursor:match.start()],
+                                                   size, color, chain))
+            name = match.group(1)
+            icon_path = ICON_DIR / f'{name}.svg'
+            if icon_path.is_file():
+                icon_size = max(1, round(size * self.render_scale))
+                icon_shape = self.pg.Surface((icon_size, icon_size), self.pg.SRCALPHA)
+                draw_icon(icon_shape, name, self.pg.Rect(0, 0, icon_size, icon_size), color)
+                reference = self._font_hd(chain[0], size).render('Х', True, color)
+                baseline = reference.get_bounding_rect().bottom
+                ink_bottom = icon_shape.get_bounding_rect().bottom
+                icon_surface = self.pg.Surface((icon_size, main_h), self.pg.SRCALPHA)
+                self.pg.Surface.blit(icon_surface, icon_shape,
+                                     (0, max(0, baseline - ink_bottom)))
+                parts.append(icon_surface)
+            else:
+                parts.append(self._render_uncached(match.group(0), size, color, chain))
+            cursor = match.end()
+        if cursor < len(text):
+            parts.append(self._render_uncached(text[cursor:], size, color, chain))
+
+        widths = [pygame.Surface.get_size(part)[0] for part in parts]
+        heights = [pygame.Surface.get_size(part)[1] for part in parts]
+        out = self.pg.Surface((sum(widths), max(heights, default=main_h)), self.pg.SRCALPHA)
+        x = 0
+        for part, width in zip(parts, widths):
+            self.pg.Surface.blit(out, part, (x, 0))
+            x += width
+        return RenderedText(out, self.render_scale, self.render_scale)
+
     def size(self, text: str, size: int, chain=None) -> tuple[int, int]:
         """Ширина/высота строки с учётом фолбэков (для верстки)."""
         chain = chain or DEFAULT_CHAIN
+        text = _iconize_raw_symbols(text)
         main = self.font(chain[0], size)
         w = 0
-        for ch in text:
+        cursor = 0
+        for match in _ICON_MARKER.finditer(text):
+            for ch in text[cursor:match.start()]:
+                owner = next((n for n in chain if self.covers(n, ch)), chain[0])
+                w += self.font(owner, size).size(ch)[0]
+            if (ICON_DIR / f'{match.group(1)}.svg').is_file():
+                w += size
+            else:
+                w += self.font(chain[0], size).size(match.group(0))[0]
+            cursor = match.end()
+        for ch in text[cursor:]:
             owner = next((n for n in chain if self.covers(n, ch)), chain[0])
             w += self.font(owner, size).size(ch)[0]
         return w, max(1, main.get_height())
