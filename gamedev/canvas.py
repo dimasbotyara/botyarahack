@@ -119,6 +119,7 @@ def install_hooks() -> None:
     _line = pygame.draw.line
     _circle = pygame.draw.circle
     _polygon = pygame.draw.polygon
+    _lines = pygame.draw.lines
 
     def draw_rect(target, color, rect, width=0, **kw):
         if isinstance(target, Canvas):
@@ -147,10 +148,18 @@ def install_hooks() -> None:
                             w, **kw)
         return _polygon(target, color, points, width, **kw)
 
+    def draw_lines(target, color, closed, points, width=1, **kw):
+        if isinstance(target, Canvas):
+            w = max(1, round(width * min(target.sx, target.sy))) if width > 1 else width
+            return _lines(target.real, color, closed,
+                          [target._pt(p) for p in points], w, **kw)
+        return _lines(target, color, closed, points, width, **kw)
+
     pygame.draw.rect = draw_rect
     pygame.draw.line = draw_line
     pygame.draw.circle = draw_circle
     pygame.draw.polygon = draw_polygon
+    pygame.draw.lines = draw_lines
 
 
 install_hooks()

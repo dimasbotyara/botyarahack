@@ -10,6 +10,7 @@ analysis = Analysis(
     binaries=[],
     datas=[
         (str(ROOT / 'assets' / 'fonts'), 'assets/fonts'),
+        (str(ROOT / 'assets' / 'icons'), 'assets/icons'),
         (str(ROOT / 'legacy' / 'hacker-app.py'), 'legacy'),
     ],
     hiddenimports=[

@@ -63,9 +63,25 @@ def load_slot(mode: str, slot: int) -> dict | None:
     except Exception:
         return None
 
+def name_is_taken(name: str, exclude: tuple[str, int] | None = None) -> bool:
+    """Return whether another save slot already uses this nickname."""
+    normalized = str(name).strip().casefold()
+    if not normalized:
+        return False
+    for mode in MODES:
+        for info in list_slots(mode):
+            if not info.exists or (exclude and (info.mode, info.slot) == exclude):
+                continue
+            if info.name.strip().casefold() == normalized:
+                return True
+    return False
+
+
 def save_slot(mode: str, slot: int, player: Player, extra: dict | None = None) -> bool:
     _ensure_dir()
     p = _slot_path(mode, slot)
+    if name_is_taken(player.name, exclude=(mode, slot)):
+        return False
     data = {
         'mode': mode,
         'slot': slot,

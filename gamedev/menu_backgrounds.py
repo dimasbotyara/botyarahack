@@ -126,14 +126,9 @@ class MenuBackground:
     def update(self, dt: float):
         self.t += dt
         self.switch_timer += dt
-        if self.switch_timer > self.switch_interval:
-            self.prev_switch()
-
-            # actually next
-            self.switch_timer = 0
-            self._prev_idx = self.idx
-            self.idx = (self.idx + 1) % len(NAMES)
-            self.fade = 1.0  # на один кадр можно было бы блендить
+        if self.switch_timer >= self.switch_interval:
+            self._switch_to((self.idx + 1) % len(NAMES))
+            self.switch_timer = 0.0
 
         # анимация общих параметров
         self.grid_offset = (self.grid_offset + dt * 40) % 48
@@ -179,23 +174,20 @@ class MenuBackground:
 
         # уменьшаем fade
         if self.fade > 0:
-            self.fade = max(0.0, self.fade - dt * 3.0)
+            self.fade = max(0.0, self.fade - dt / 0.9)
+
+    def _switch_to(self, idx: int) -> None:
+        self._prev_idx = self.idx
+        self.idx = idx % len(NAMES)
+        self.fade = 1.0
 
     def next(self):
-        self._prev_idx = self.idx
-        self.idx = (self.idx + 1) % len(NAMES)
+        self._switch_to((self.idx + 1) % len(NAMES))
         self.switch_timer = 0
-        self.fade = 0.7
 
     def prev(self):
-        self._prev_idx = self.idx
-        self.idx = (self.idx - 1) % len(NAMES)
+        self._switch_to((self.idx - 1) % len(NAMES))
         self.switch_timer = 0
-        self.fade = 0.7
-
-    def prev_switch(self):
-        # placeholder for compatibility
-        pass
 
     @property
     def name(self) -> str:
@@ -203,6 +195,16 @@ class MenuBackground:
 
     # ── отрисовка ─────────────────────────────────────────────────────
     def draw(self, surf: pygame.Surface, theme) -> None:
+        """Плавно растворяет предыдущий фон поверх нового."""
+        self._draw_index(surf, theme, self.idx)
+        if self.fade > 0:
+            previous = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
+            self._draw_index(previous, theme, self._prev_idx)
+            opacity = round(255 * min(1.0, self.fade))
+            previous.fill((255, 255, 255, opacity), special_flags=pygame.BLEND_RGBA_MULT)
+            surf.blit(previous, (0, 0))
+
+    def _draw_index(self, surf: pygame.Surface, theme, index: int) -> None:
         # фон — matrix_bg или bg_dark (у cyberpunk они отличаются)
         bg = theme["matrix_bg"] if "matrix_bg" in theme.colors else theme["bg_dark"]
         surf.fill(bg)
@@ -227,7 +229,7 @@ class MenuBackground:
             self._draw_radar,
             self._draw_traces,
             self._draw_diagonal,
-        ][self.idx]
+        ][index]
 
         # клип не нужен — рисуем на всю поверхность
         fn(surf, theme, accent, fg, dim, border, matrix_fg)

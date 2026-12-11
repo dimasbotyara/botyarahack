@@ -12,6 +12,7 @@ from typing import Callable
 import pygame
 
 from .theme import Theme
+from .icons import draw_icon
 
 
 @dataclass
@@ -52,6 +53,7 @@ class Button(Widget):
     size: int = 10
     on_click: Callable[[], None] | None = None
     accent: bool = False
+    icon: str | None = None
     _pressed: bool = False
 
     def handle(self, event) -> bool:
@@ -84,8 +86,19 @@ class Button(Widget):
 
         color = theme['accent'] if self.accent else theme['fg_main']
         img = book.render(self.text, self.size, color)
-        surf.blit(img, (self.rect.centerx - img.get_width() // 2,
-                        self.rect.centery - img.get_height() // 2))
+        if self.icon:
+            icon_size = min(16, self.rect.height - 10)
+            gap = 6
+            total_w = icon_size + gap + img.get_width()
+            start_x = self.rect.centerx - total_w // 2
+            draw_icon(surf, self.icon,
+                      pygame.Rect(start_x, self.rect.centery - icon_size // 2,
+                                  icon_size, icon_size), color)
+            surf.blit(img, (start_x + icon_size + gap,
+                            self.rect.centery - img.get_height() // 2))
+        else:
+            surf.blit(img, (self.rect.centerx - img.get_width() // 2,
+                            self.rect.centery - img.get_height() // 2))
 
 
 @dataclass
