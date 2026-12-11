@@ -188,10 +188,11 @@ All of them run on `dt` with no `after()` callbacks, so animation is identical a
 ## 🧪 Tests
 
 ```bash
-for test in tests/test_*.py; do python3 "$test"; done
+python3 -m pip install pytest
+python3 -m pytest -q
 ```
 
-**129 tests**, no display required — everything runs under `SDL_VIDEODRIVER=dummy`.
+**138 tests**, no display required — everything runs under `SDL_VIDEODRIVER=dummy`.
 CI additionally checks Python 3.10–3.13.
 
 

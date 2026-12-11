@@ -84,11 +84,50 @@ def test_lucide_icons_are_supersampled_and_antialiased():
     from gamedev.icons import _raster_icon
 
     pygame.init()
-    icon = _raster_icon('settings', 18, 18, (255, 255, 255), 2)
-    alpha = [icon.get_at((x, y)).a
-             for x in range(icon.get_width())
-             for y in range(icon.get_height())]
-    assert any(0 < value < 255 for value in alpha)
+    color = (255, 80, 220)
+    icon = _raster_icon('settings', 18, 18, color, 2)
+    pixels = [icon.get_at((x, y))
+              for x in range(icon.get_width())
+              for y in range(icon.get_height())]
+    edges = [pixel for pixel in pixels if 0 < pixel.a < 255]
+    assert edges
+    assert all(tuple(pixel)[:3] == color for pixel in edges), \
+        'полупрозрачная кромка не должна темнеть при ресемплинге'
+    pygame.quit()
+
+
+def test_lucide_canvas_rasterizes_directly_at_window_resolution():
+    """Canvas не должен повторно растягивать уже сглаженный logical-растр."""
+    from gamedev.canvas import Canvas
+    from gamedev.icons import _raster_icon, draw_icon
+
+    pygame.init()
+    real = pygame.Surface((40, 30), pygame.SRCALPHA)
+    canvas = Canvas(real, 20, 20)  # sx=2, sy=1.5
+    logical_rect = pygame.Rect(2, 3, 10, 10)
+    color = (0, 255, 220)
+    draw_icon(canvas, 'settings', logical_rect, color)
+
+    real_rect = canvas._rect(logical_rect)
+    assert real_rect.size == (20, 16)
+    expected_real = pygame.Surface((40, 30), pygame.SRCALPHA)
+    expected_real.blit(_raster_icon('settings', 20, 16, color, 2),
+                       real_rect.topleft)
+    assert pygame.image.tobytes(real, 'RGBA') == pygame.image.tobytes(
+        expected_real, 'RGBA'), 'иконка должна сразу рендериться в 20×16 px'
+    pygame.quit()
+
+
+def test_lucide_rect_stroke_is_centered_and_respects_svg_radius():
+    """SVG stroke лежит по центру пути, а rx не превращается в острый угол."""
+    from gamedev.icons import _raster_icon
+
+    pygame.init()
+    icon = _raster_icon('pause', 48, 48, (255, 255, 255), 2)
+    # Два rect: x=5..19 и y=3..21 плюс по 1 ед. обводки с каждой стороны.
+    assert icon.get_bounding_rect() == pygame.Rect(8, 4, 32, 40)
+    assert icon.get_at((8, 4)).a == 0, 'внешний угол pause должен быть круглым'
+    assert icon.get_at((15, 5)).a == 255
     pygame.quit()
 
 

@@ -34,17 +34,12 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install dependencies
-        run: python -m pip install --upgrade pip && python -m pip install -r requirements.txt
+        run: python -m pip install --upgrade pip && python -m pip install -r requirements.txt pytest
       - name: Run test suite
         env:
           SDL_VIDEODRIVER: dummy
           SDL_AUDIODRIVER: dummy
-        run: |
-          set -e
-          for test in tests/test_*.py; do
-            echo "Running $test"
-            python "$test"
-          done
+        run: python -m pytest -q
 
   build-binaries:
     name: Build ${{ matrix.platform }} executable
