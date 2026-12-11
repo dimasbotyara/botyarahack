@@ -206,30 +206,43 @@ def _elements(name: str):
 
 def draw_icon(surface: pygame.Surface, name: str, rect: pygame.Rect | tuple,
               color: tuple[int, int, int], width: int = 2) -> None:
-    """Нарисовать Lucide SVG в заданном прямоугольнике."""
+    """Нарисовать Lucide SVG с supersampling-сглаживанием."""
     rect = pygame.Rect(rect)
+    image = _raster_icon(name, rect.width, rect.height, tuple(color), width)
+    surface.blit(image, rect.topleft)
+
+
+@functools.lru_cache(maxsize=512)
+def _raster_icon(name: str, width_px: int, height_px: int,
+                 color: tuple[int, int, int], stroke_width: int) -> pygame.Surface:
+    """Растеризовать вектор в 4× размере и сгладить до конечного растра."""
+    supersample = 4
+    out_w, out_h = max(1, width_px), max(1, height_px)
+    high_w, high_h = out_w * supersample, out_h * supersample
     (vx, vy, vw, vh), shapes = _elements(name)
-    scale = min(rect.width / vw, rect.height / vh)
-    ox = rect.x + (rect.width - vw * scale) / 2 - vx * scale
-    oy = rect.y + (rect.height - vh * scale) / 2 - vy * scale
+    scale = min(high_w / vw, high_h / vh)
+    ox = (high_w - vw * scale) / 2 - vx * scale
+    oy = (high_h - vh * scale) / 2 - vy * scale
+    high = pygame.Surface((high_w, high_h), pygame.SRCALPHA)
 
     def point(x, y):
         return round(ox + x * scale), round(oy + y * scale)
 
-    stroke = max(1, round(width * scale))
+    line_width = max(1, round(stroke_width * scale))
     for tag, data in shapes:
         if tag == 'line':
-            pygame.draw.line(surface, color, point(data[0], data[1]),
-                             point(data[2], data[3]), stroke)
+            pygame.draw.line(high, color, point(data[0], data[1]),
+                             point(data[2], data[3]), line_width)
         elif tag == 'polyline' and len(data) > 1:
-            pygame.draw.lines(surface, color, data[0] == data[-1],
-                              [point(x, y) for x, y in data], stroke)
+            pygame.draw.lines(high, color, data[0] == data[-1],
+                              [point(x, y) for x, y in data], line_width)
         elif tag == 'circle':
             cx, cy, radius = data
-            pygame.draw.circle(surface, color, point(cx, cy),
-                               max(1, round(radius * scale)), stroke)
+            pygame.draw.circle(high, color, point(cx, cy),
+                               max(1, round(radius * scale)), line_width)
         elif tag == 'rect':
             x, y, w, h = data
-            pygame.draw.rect(surface, color,
+            pygame.draw.rect(high, color,
                              pygame.Rect(*point(x, y), round(w * scale), round(h * scale)),
-                             stroke)
+                             line_width)
+    return pygame.transform.smoothscale(high, (out_w, out_h))
