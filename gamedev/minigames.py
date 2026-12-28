@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 
 import pygame
 
+from . import config
 from .theme import Theme, dim_surface
 
 MODAL_W, MODAL_H = 640, 520
@@ -39,6 +40,14 @@ class Minigame:
     finished: float = 0.0          # сколько секунд прошло после исхода
     elapsed: float = 0.0
     rng: random.Random = field(default_factory=random.Random)
+    # Геометрия нужна до первого paint(): события могут прийти раньше первого
+    # кадра. Paint позже перезапишет этот прямоугольник фактическим размером.
+    _modal: pygame.Rect = field(
+        default_factory=lambda: pygame.Rect(
+            (config.LOGICAL_W - MODAL_W) // 2,
+            (config.LOGICAL_H - MODAL_H) // 2,
+            MODAL_W, MODAL_H),
+        init=False, repr=False)
 
     # ── жизненный цикл ──────────────────────────────────────────────────
     def update(self, dt: float) -> None:
@@ -414,7 +423,9 @@ class SimonSays(Minigame):
             return
 
     def press(self, idx: int) -> None:
-        if self.showing or self.result is not None or self.next_round:
+        if (self.showing or self.result is not None or self.next_round
+                or self.round < 1 or not self.sequence
+                or self.input_len >= len(self.sequence)):
             return
         self.lit, self.flash = idx, 0.16
         if idx != self.sequence[self.input_len]:

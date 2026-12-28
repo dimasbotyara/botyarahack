@@ -431,6 +431,7 @@ def test_mousewheel_scrolls_log_and_targets():
     берётся от курсора — здесь эмулируем это pygame.mouse.get_pos().
     """
     pygame, app = _app()
+    app.show_main_menu = False  # этот тест проверяет обычный игровой режим
     app.draw()
     from gamedev.attack import LogLine
     for i in range(200):
