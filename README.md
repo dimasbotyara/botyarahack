@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/banners/banner-en.svg" alt="botyarahack — SECURITY EXPLOIT KIT v5.0.0" width="100%">
+<img src="assets/banners/banner-en.svg" alt="botyarahack — SECURITY EXPLOIT KIT v5.0.1" width="100%">
 
 # 💀 botyarahack
 
@@ -54,8 +54,8 @@ PyInstaller builds for Linux and Windows. The release includes a directly downlo
 Windows `.exe` and Linux executable; each runs with its bundled fonts:
 
 ```bash
-git tag v5.0.0
-git push origin v5.0.0
+git tag v5.0.1
+git push origin v5.0.1
 ```
 
 ---

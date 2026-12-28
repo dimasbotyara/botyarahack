@@ -1141,7 +1141,7 @@ ASCII_LOGOS = [
 class HackersTerminal:
     def __init__(self, root):
         self.root = root
-        self.root.title("SECURITY EXPLOIT KIT v5.0.0")
+        self.root.title("SECURITY EXPLOIT KIT v5.0.1")
         self.root.geometry("1350x850")
         self.root.resizable(False, False)  # Запрет изменения размера
         self.root.protocol("WM_DELETE_WINDOW", self.on_close)
@@ -1436,7 +1436,7 @@ class HackersTerminal:
                  bg=self.theme['bg_dark'], fg=self.theme['accent'],
                  font=('Consolas', 10), justify='left').pack(pady=20)
 
-        tk.Label(self.splash, text="SECURITY EXPLOIT KIT v5.0.0",
+        tk.Label(self.splash, text="SECURITY EXPLOIT KIT v5.0.1",
                  bg=self.theme['bg_dark'], fg=self.theme['fg_main'],
                  font=('Consolas', 16, 'bold')).pack()
 
@@ -1792,7 +1792,7 @@ class HackersTerminal:
         top = tk.Frame(main, bg=self.theme['bg_dark'])
         top.pack(fill=tk.X, pady=(0, 6))
 
-        tk.Label(top, text="◆ SECURITY EXPLOIT KIT v5.0.0",
+        tk.Label(top, text="◆ SECURITY EXPLOIT KIT v5.0.1",
                  bg=self.theme['bg_dark'], fg=self.theme['fg_main'],
                  font=('Consolas', 14, 'bold')).pack(side=tk.LEFT, padx=10)
 
@@ -2299,7 +2299,7 @@ class HackersTerminal:
 
     def log_welcome(self):
         self.log_message("═" * 50, "header")
-        self.log_message("  SECURITY EXPLOIT KIT v5.0.0", "header")
+        self.log_message("  SECURITY EXPLOIT KIT v5.0.1", "header")
         self.log_message("═" * 50, "header")
         self.log_message("")
         self.log_message("  Все модули загружены", "success")

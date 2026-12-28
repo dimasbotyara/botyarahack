@@ -79,7 +79,7 @@ def test_render_with_fallback():
     book = FontBook(pygame)
 
     samples = [
-        'SECURITY EXPLOIT KIT v5.0.0',
+        'SECURITY EXPLOIT KIT v5.0.1',
         '◆ ЦЕЛИ │ Взломано 3, провалено 1',
         '⚠ ЗАЩИТА: Бомба! ⏱ 25 сек ⚡',
         'Мини-игра: 🪨 Камень ✂️ Ножницы 📄 Бумага',

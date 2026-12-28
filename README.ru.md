@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/banners/banner-ru.svg" alt="botyarahack — симулятор взлома v5.0.0" width="100%">
+<img src="assets/banners/banner-ru.svg" alt="botyarahack — симулятор взлома v5.0.1" width="100%">
 
 # 💀 botyarahack
 
@@ -54,8 +54,8 @@ python3 -m venv .venv
 исполняемый `.exe` для Windows и бинарник для Linux, уже со всеми необходимыми шрифтами:
 
 ```bash
-git tag v5.0.0
-git push origin v5.0.0
+git tag v5.0.1
+git push origin v5.0.1
 ```
 
 ---
