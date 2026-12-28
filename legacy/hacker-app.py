@@ -156,16 +156,16 @@ class RockPaperScissorsGame(MinigameBase):
         if bot_choice == losing_moves[player_choice]:
             self.player_score += 1
             self.result_var.set(f"Вы: {names[player_choice]}  vs  Бот: {names[bot_choice]}\n✓ Вы выиграли раунд!")
-            self.result_label.config(fg=theme['accent'])
+            self.result_label.config(fg=self.theme['accent'])
             self.hint_var.set("Антивирус выбрал... серьёзно? 😂")
         elif bot_choice == player_choice:
             self.result_var.set(f"Вы: {names[player_choice]}  vs  Бот: {names[bot_choice]}\n— Ничья!")
-            self.result_label.config(fg=theme['warning'])
+            self.result_label.config(fg=self.theme['warning'])
             self.hint_var.set("Антивирус задумался...")
         else:
             self.bot_score += 1
             self.result_var.set(f"Вы: {names[player_choice]}  vs  Бот: {names[bot_choice]}\n✗ Антивирус выиграл!")
-            self.result_label.config(fg=theme['error'])
+            self.result_label.config(fg=self.theme['error'])
             self.hint_var.set("Повезло боту...")
 
         self.score_var.set(f"Вы: {self.player_score}  |  Антивирус: {self.bot_score}")
@@ -233,7 +233,7 @@ class TicTacToeGame(MinigameBase):
             return
 
         self.board[idx] = self.player
-        self.buttons[idx].config(text="X", fg=theme['accent'], state=tk.DISABLED)
+        self.buttons[idx].config(text="X", fg=self.theme['accent'], state=tk.DISABLED)
 
         if self._check_winner(self.player):
             self.game_over = True
@@ -263,7 +263,7 @@ class TicTacToeGame(MinigameBase):
             move = random.choice(empty)
 
         self.board[move] = self.bot
-        self.buttons[move].config(text="O", fg=theme['error'], state=tk.DISABLED)
+        self.buttons[move].config(text="O", fg=self.theme['error'], state=tk.DISABLED)
 
         hints = ["Файрволл думал 0.003 сек...", "Случайный ход!", "'Стратегия!'"]
         self.hint_var.set(random.choice(hints))
@@ -384,7 +384,11 @@ class SimonSaysGame(MinigameBase):
         self.window.after(250, lambda: self._show_sequence(seq_idx + 1))
 
     def player_press(self, idx):
-        if self.showing or self.game_over:
+        # До первого раунда последовательности ещё нет, а после завершения
+        # раунда input уже заполнен и ждёт следующего callback next_round.
+        if (self.showing or self.game_over or self.round < 1
+                or not self.sequence
+                or len(self.player_input) >= len(self.sequence)):
             return
 
         self.color_buttons[idx].config(bg=self.colors[idx])
@@ -504,7 +508,7 @@ class WireDefuseGame(MinigameBase):
         self.time_left -= 1
         self.timer_var.set(f"⏱ {self.time_left} сек")
         if self.time_left <= 5:
-            self.timer_label.config(fg=theme['error'])
+            self.timer_label.config(fg=self.theme['error'])
         self.timer_id = self.window.after(1000, self._tick)
 
     def cut_wire(self, idx):
@@ -598,7 +602,7 @@ class TypeCodeGame(MinigameBase):
         self.time_left -= 1
         self.timer_var.set(f"⏱ {self.time_left} сек | Попытки: {self.attempts}")
         if self.time_left <= 10:
-            self.timer_label.config(fg=theme['error'])
+            self.timer_label.config(fg=self.theme['error'])
         self.timer_id = self.window.after(1000, self._tick)
 
     def check_code(self):
@@ -799,12 +803,12 @@ class SafeCrackGame(MinigameBase):
             guess = int(self.number_var.get().strip())
         except ValueError:
             self.hint_var.set("⚠ Введите число!")
-            self.hint_label.config(fg=theme['error'])
+            self.hint_label.config(fg=self.theme['error'])
             return
 
         if guess < 1 or guess > 100:
             self.hint_var.set("⚠ От 1 до 100!")
-            self.hint_label.config(fg=theme['error'])
+            self.hint_label.config(fg=self.theme['error'])
             return
 
         self.attempts_left -= 1
@@ -815,25 +819,25 @@ class SafeCrackGame(MinigameBase):
 
         if guess == self.secret_number:
             self.hint_var.set(f"🎉 ВЕРНО! Код: {self.secret_number}")
-            self.hint_label.config(fg=theme['accent'])
+            self.hint_label.config(fg=self.theme['accent'])
             self.entry.config(state=tk.DISABLED)
             self.window.after(1200, self._on_win)
             return
 
         if guess < self.secret_number:
             self.hint_var.set(f"↑ БОЛЬШЕ чем {guess}!")
-            self.hint_label.config(fg=theme['data'])
+            self.hint_label.config(fg=self.theme['data'])
             self.range_min = max(self.range_min, guess + 1)
         else:
             self.hint_var.set(f"↓ МЕНЬШЕ чем {guess}!")
-            self.hint_label.config(fg=theme['warning'])
+            self.hint_label.config(fg=self.theme['warning'])
             self.range_max = min(self.range_max, guess - 1)
 
         self.range_var.set(f"Диапазон: {self.range_min} — {self.range_max}")
 
         if self.attempts_left <= 0:
             self.hint_var.set(f"💀 Код был: {self.secret_number}")
-            self.hint_label.config(fg=theme['error'])
+            self.hint_label.config(fg=self.theme['error'])
             self.entry.config(state=tk.DISABLED)
             self.window.after(1500, self._on_lose)
 
@@ -954,7 +958,7 @@ class MathGame(MinigameBase):
         self.time_left -= 1
         self.timer_var.set(f"⏱ {self.time_left} сек")
         if self.time_left <= 10:
-            self.timer_label.config(fg=theme['error'])
+            self.timer_label.config(fg=self.theme['error'])
         self.timer_id = self.window.after(1000, self._tick)
 
     def check_answer(self):

@@ -354,6 +354,89 @@ def test_dynamic_reset_profile():
     assert app.player_data['money'] == 0
 
 
+def test_minigame_methods_have_no_global_theme_reference():
+    """В методах мини-игр тема хранится в self.theme, а не в глобальной области."""
+    classes = {n.name: n for n in TREE.body if isinstance(n, ast.ClassDef)}
+    for name in ('RockPaperScissorsGame', 'TicTacToeGame', 'SimonSaysGame',
+                 'WireDefuseGame', 'TypeCodeGame', 'MazeGame', 'SafeCrackGame',
+                 'MathGame'):
+        for method in (n for n in classes[name].body
+                       if isinstance(n, ast.FunctionDef) and n.name != '__init__'):
+            refs = [n for n in ast.walk(method)
+                    if isinstance(n, ast.Name) and n.id == 'theme'
+                    and isinstance(n.ctx, ast.Load)]
+            assert not refs, f'{name}.{method.name}:{refs[0].lineno}'
+
+
+def test_dynamic_minigame_methods_use_instance_theme():
+    mod, tk = _load_app_module()
+    theme = mod.THEMES['matrix']
+
+    def make(cls):
+        return cls(tk.Tk(), 'target', lambda: None, lambda: None, theme)
+
+    rps = make(mod.RockPaperScissorsGame)
+    with mock.patch.object(mod.random, 'random', return_value=0.05):
+        rps.play('rock')
+    assert rps.result_label._kw['fg'] == theme['error']
+
+    tic = make(mod.TicTacToeGame)
+    tic.player_move(0)
+    tic.bot_move()
+    assert tic.buttons[0]._kw['fg'] == theme['accent']
+
+    wire = make(mod.WireDefuseGame)
+    wire.time_left = 5
+    wire._tick()
+    assert wire.timer_label._kw['fg'] == theme['error']
+
+    typecode = make(mod.TypeCodeGame)
+    typecode.time_left = 10
+    typecode._tick()
+    assert typecode.timer_label._kw['fg'] == theme['error']
+
+    safe = make(mod.SafeCrackGame)
+    safe.number_var.set('not-a-number')
+    safe.try_number()
+    assert safe.hint_label._kw['fg'] == theme['error']
+    safe.secret_number = 50
+    safe.number_var.set('25')
+    safe.try_number()
+    assert safe.hint_label._kw['fg'] == theme['data']
+    safe.number_var.set('75')
+    safe.try_number()
+    assert safe.hint_label._kw['fg'] == theme['warning']
+    safe.number_var.set('50')
+    safe.try_number()
+    assert safe.hint_label._kw['fg'] == theme['accent']
+
+    math_game = make(mod.MathGame)
+    math_game.time_left = 10
+    math_game._tick()
+    assert math_game.timer_label._kw['fg'] == theme['error']
+
+
+def test_legacy_simon_ignores_input_outside_active_round():
+    mod, _tk = _load_app_module()
+    game = mod.SimonSaysGame.__new__(mod.SimonSaysGame)
+    game.showing = False
+    game.game_over = False
+    game.round = 0
+    game.sequence = []
+    game.player_input = []
+    game.player_press(0)  # до первого next_round последовательности нет
+
+    game.round = 1
+    game.sequence = [0]
+    game.player_input = [0]  # раунд уже повторён, ждём next_round
+    game.player_press(0)
+    assert game.player_input == [0]
+
+    game.game_over = True
+    game.player_input = []
+    game.player_press(0)  # после исхода ввод тоже игнорируется
+
+
 if __name__ == '__main__':
     import traceback
     tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith('test_')]

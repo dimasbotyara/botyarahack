@@ -31,6 +31,12 @@ def render(out_dir: Path) -> list[Path]:
     saved: list[Path] = []
 
     app = App()
+    # App открывает главное меню и может запрашивать ник. Превью предназначено
+    # для игровых сцен, поэтому заранее снимаем эти модальные оверлеи.
+    app.show_main_menu = False
+    app.mode_select_open = False
+    app.slots_open = False
+    app.typing_name = False
     # Превью всегда в 1× — без масштаба окна, чтобы артефакты сжатия не
     # портили картинку. В игре масштаб задаёт окно, здесь фиксируем его.
     from gamedev.screen import Screen

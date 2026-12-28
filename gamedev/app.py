@@ -63,8 +63,7 @@ class App:
         self.theme = Theme(self.settings.theme)
         self.book = None          # заполним после pygame.font.init()
 
-        info = pygame.display.Info()
-        self.monitor = (info.current_w, info.current_h)
+        self.monitor = self._monitor_size()
         size = compute_size(*self.monitor, mode=self.settings.window_scale)
         self.window = pygame.display.set_mode(
             (size.width, size.height), self._window_flags())
@@ -343,6 +342,10 @@ class App:
 
     def _pump_minigame(self, dt: float) -> None:
         """Обновить мини-игру и вернуть исход в движок, когда он готов."""
+        # Пауза останавливает не только атаку, но и таймер мини-игры.
+        # Иначе бомба и другие игры продолжают проигрывать время за паузой.
+        if self.paused or self.pause_open:
+            return
         if self.minigame is not None:
             self.minigame.update(dt)
             if self.minigame.result is not None and \
@@ -442,17 +445,36 @@ class App:
         if self.attack:
             self.attack.show_calculations = value
 
+    @staticmethod
+    def _monitor_size() -> tuple[int, int]:
+        """Возвращает размер десктопа, а не текущего окна.
+
+        SDL в dummy-драйвере меняет ``Info.current_w/current_h`` после
+        ``set_mode``. Поэтому повторный расчёт по ``Info`` превращал уже
+        уменьшенное окно в новый «монитор» и каждый раз уменьшало его ещё
+        сильнее. Desktop sizes остаются размером физического экрана.
+        """
+        get_desktop_sizes = getattr(pygame.display, 'get_desktop_sizes', None)
+        if get_desktop_sizes is not None:
+            try:
+                sizes = get_desktop_sizes()
+                if sizes:
+                    return tuple(sizes[0])
+            except (pygame.error, NotImplementedError):
+                pass
+        info = pygame.display.Info()
+        return info.current_w, info.current_h
+
     def apply_window_size(self) -> None:
         """Пересчитывает и применяет размер окна (только через настройки)."""
-        info = pygame.display.Info()
-        self.monitor = (info.current_w, info.current_h)
+        self.monitor = self._monitor_size()
         self.size_info = compute_size(*self.monitor, mode=self.settings.window_scale)
         flags = self._window_flags()
         # для borderless-windowed на весь экран — берём размер монитора
         w, h = self.size_info.width, self.size_info.height
         if getattr(self.settings, 'window_mode', 'windowed') == 'borderless':
             # windowed fullscreen = без рамки на весь десктоп
-            w, h = info.current_w, info.current_h
+            w, h = self.monitor
             # если в dummy-драйвере монитор 1024×768 — не даём 0
             if w and h:
                 self.size_info = compute_size(w, h, mode='auto')
@@ -643,7 +665,9 @@ class App:
                 self.menu_bg.update(dt)
                 self.map.update(dt)
                 self._pump_glitch(dt)
-                self._pump_minigame(dt)
+                # Мини-игра и атака не должны получать dt на паузе
+                if not self.paused and not self.pause_open:
+                    self._pump_minigame(dt)
                 # атака на паузе не тикает
                 if not self.pause_open:
                     self._pump_attack(min(dt, 0.1))
@@ -696,7 +720,13 @@ class App:
                         self.name_input += event.unicode
                 continue
 
-            if self.minigame is not None:
+            # Консоль — модальный оверлей. Мышь не должна попадать в
+            # подложку (цели, кнопки или скроллбары), пока она открыта.
+            # Клавиши обрабатываются ниже, сохраняя текущие команды и Esc.
+            if self.console.open and event.type != pygame.KEYDOWN:
+                continue
+
+            if self.minigame is not None and not self.console.open:
                 if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                     self.minigame.lose('СДАЛСЯ')
                 elif event.type == pygame.KEYDOWN or \
@@ -710,30 +740,27 @@ class App:
                 # ввод ника — всё остальное заблокировано
                 pass
             else:
-                # пауза имеет приоритет над остальными меню
-                if self.pause_open:
-                    if self._handle_pause(event):
-                        continue
-                    # настройки поверх паузы
-                    if self.menu_open:
-                        # дадим меню обработать позже, но гасим лишнее
-                        pass
-                    else:
-                        # SPACE/ESC уже в _handle_pause, остальное гасим
-                        if event.type in (pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN):
-                            continue
-                if self.filter_open:
-                    if self._handle_filter(event):
-                        continue
-                if self.slots_open:
-                    if self._handle_slots(event):
-                        continue
-                if self.mode_select_open:
-                    if self._handle_mode_select(event):
-                        continue
-                if self.show_main_menu:
-                    if self._handle_main_menu(event):
-                        continue
+                # Пауза имеет приоритет над остальными меню. Пока она
+                # открыта, события не должны доходить до игры или лога;
+                # настройки поверх паузы обрабатываются блоком menu_open ниже.
+                if self.pause_open and not self.menu_open:
+                    self._handle_pause(event)
+                    continue
+                # Остальные модальные панели также поглощают все события,
+                # включая клики мимо панелей и колесо мыши. Настройки имеют
+                # приоритет над подложкой, поэтому их блок обрабатывает их сам.
+                if self.filter_open and not self.menu_open:
+                    self._handle_filter(event)
+                    continue
+                if self.slots_open and not self.menu_open:
+                    self._handle_slots(event)
+                    continue
+                if self.mode_select_open and not self.menu_open:
+                    self._handle_mode_select(event)
+                    continue
+                if self.show_main_menu and not self.menu_open:
+                    self._handle_main_menu(event)
+                    continue
 
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
@@ -1286,7 +1313,9 @@ class App:
             frac = rows / total_rows
             h = max(14, int(track.height * frac))
             max_scroll = total_rows - rows
-            pos = 1.0 - (self.targets.scroll / max_scroll if max_scroll else 0.0)
+            # scroll=0 показывает первые строки, поэтому ползунок — сверху.
+            # Это та же конвенция, что в _targets_metrics/_update_targets_from_y.
+            pos = self.targets.scroll / max_scroll if max_scroll else 0.0
             top = track.y + int((track.height - h) * pos)
             thumb = pygame.Rect(track.x, top, track.width, h)
             col = theme['accent'] if self._targets_dragging else theme['fg_dim']
