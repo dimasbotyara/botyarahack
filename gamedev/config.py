@@ -4,7 +4,7 @@ THEMES и ASCII_LOGOS сгенерированы из legacy/hacker-app.py, чт
 разъезжаться. Проверка соответствия — tests/test_gamedev.py.
 """
 
-VERSION = '5.0.0'
+VERSION = '5.0.1'
 TITLE = f'SECURITY EXPLOIT KIT v{VERSION}'
 
 # ── Логическое разрешение ────────────────────────────────────────────

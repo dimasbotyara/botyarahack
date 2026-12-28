@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-labelledby="t d">
-  <title id="t">botyarahack — симулятор взлома v5.0.0</title>
+  <title id="t">botyarahack — симулятор взлома v5.0.1</title>
   <desc id="d">Игра-симулятор терминала хакера: матричный дождь, ASCII-графика, восемь мини-игр. Это игра, а не настоящий инструмент.</desc>
 
   <defs>
@@ -74,7 +74,7 @@
 
     <!-- подзаголовок -->
     <text x="600" y="180" text-anchor="middle" font-family="'JetBrains Mono','DejaVu Sans Mono',Consolas,monospace"
-          font-size="17" letter-spacing="6" fill="#7dff9e">СИМУЛЯТОР ВЗЛОМА · v5.0.0</text>
+          font-size="17" letter-spacing="6" fill="#7dff9e">СИМУЛЯТОР ВЗЛОМА · v5.0.1</text>
 
     <!-- теги -->
     <g font-family="'JetBrains Mono','DejaVu Sans Mono',Consolas,monospace" font-size="12.5" text-anchor="middle">
