@@ -216,8 +216,11 @@ class FontBook:
             self._cache.pop(old, None)
         return surf
 
-    def _render_uncached(self, text, size, color, chain):
-        if _ICON_MARKER.search(text):
+    def _render_uncached(self, text, size, color, chain, *, parse_icons=True):
+        # ``parse_icons=False`` is used for an unknown marker fallback.  Without
+        # it, rendering an unknown ``[icon:name]`` recursively calls this method
+        # forever instead of displaying the literal marker.
+        if parse_icons and _ICON_MARKER.search(text):
             return self._render_with_icons(text, size, color, chain)
         pg = self.pg
         main = self._font_hd(chain[0], size)
@@ -294,7 +297,10 @@ class FontBook:
                                      (0, max(0, baseline - ink_bottom)))
                 parts.append(icon_surface)
             else:
-                parts.append(self._render_uncached(match.group(0), size, color, chain))
+                # Unknown icons are literal text, not a reason to recurse or
+                # crash the whole UI (custom targets can contain arbitrary text).
+                parts.append(self._render_uncached(
+                    match.group(0), size, color, chain, parse_icons=False))
             cursor = match.end()
         if cursor < len(text):
             parts.append(self._render_uncached(text[cursor:], size, color, chain))

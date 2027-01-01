@@ -83,6 +83,9 @@ class App:
         self.skills_open = False
         self.attack: Attack | None = None
         self.paused = False
+        # Track pauses caused by this overlay separately from a user's explicit
+        # pause, so closing it resumes only the attack it paused.
+        self._pause_resume = False
         self.attack_started = 0.0
 
         self.player = Player.load()
@@ -294,7 +297,13 @@ class App:
             self.log_line('[icon:triangle-alert] ПРЕРВАНО!', 'error')
             self.attack = None
             self.paused = False
+            self._pause_resume = False
             return
+
+        # If the previous attack finished between two frames, collect its
+        # rewards and history before replacing the engine.
+        if self.attack and self.attack.finished:
+            self._pump_attack(0.0)
 
         targets = self._pick_targets()
         if self.typing_name:
@@ -308,6 +317,7 @@ class App:
             rng=random.Random())
         self.attack_started = self.time
         self.paused = False
+        self._pause_resume = False
 
     def _pick_targets(self) -> list[str]:
         """Цели в порядке кликов; если очередь пуста — случайная."""
@@ -375,7 +385,8 @@ class App:
     def _pump_attack(self, dt: float) -> None:
         if self.attack is None:
             return
-        if not self.paused:
+        # The pause overlay can be open on top of another paused state.
+        if not self.paused and not self.pause_open:
             self.attack.update(dt)
         self.log.append(self.attack.drain())
 
@@ -522,15 +533,10 @@ class App:
             return
         if self.typing_name:
             return
-        self.pause_open = not self.pause_open
         if self.pause_open:
-            # ставим атаку на паузу, закрываем другие оверлеи
-            if self.attack and not self.paused:
-                self.paused = True
-            self.history_open = False
-            self.skills_open = False
-            self.menu_open = False
-            self.console.open = False
+            self._close_pause()
+            return
+        self._open_pause()
 
     def _pause_rect(self) -> dict:
         W, H = config.LOGICAL_W, config.LOGICAL_H
@@ -545,6 +551,24 @@ class App:
             rects[k] = pygame.Rect(cx, y0 + i * 48, btn_w, btn_h)
         return rects
 
+    def _close_pause(self) -> None:
+        """Close the overlay and undo only its automatic pause."""
+        self.pause_open = False
+        if getattr(self, '_pause_resume', False):
+            self.paused = False
+        self._pause_resume = False
+
+    def _open_pause(self) -> None:
+        self.pause_open = True
+        self._pause_resume = bool(self.attack and not self.paused)
+        if self._pause_resume:
+            self.paused = True
+        # закрываем другие оверлеи
+        self.history_open = False
+        self.skills_open = False
+        self.menu_open = False
+        self.console.open = False
+
     def _handle_pause(self, event) -> bool:
         # Настройки поверх паузы получают приоритет: пока menu_open, события
         # уходят в обработку меню (ESC закроет настройки, клик мимо панели —
@@ -555,12 +579,12 @@ class App:
         rects = self._pause_rect()
         if event.type == pygame.KEYDOWN and event.key in (pygame.K_ESCAPE, pygame.K_m):
             # M и ESC закрывают паузу (M — тоггл)
-            self.pause_open = False
+            self._close_pause()
             return True
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             pos = self._logical(event)
             if rects['resume'].collidepoint(pos):
-                self.pause_open = False
+                self._close_pause()
                 return True
             if rects['settings'].collidepoint(pos):
                 self.open_menu()
@@ -571,6 +595,10 @@ class App:
                 self._begin_save_name(mode, slot, open_game_after_save=False)
                 return True
             if rects['load'].collidepoint(pos):
+                # Keep the attack paused while the slot picker is open.
+                if self.attack:
+                    self.paused = True
+                self._pause_resume = False
                 self.pause_open = False
                 # открываем выбор слотов (загрузка)
                 self.slots_open = True
@@ -581,6 +609,7 @@ class App:
                 return True
             if rects['menu'].collidepoint(pos):
                 self.pause_open = False
+                self._pause_resume = False
                 # выход в главное меню — тихо ставим на паузу атаку
                 if self.attack:
                     self.paused = True
@@ -593,7 +622,7 @@ class App:
                 return True
             if not rects['panel'].collidepoint(pos):
                 # клик мимо — закрыть паузу
-                self.pause_open = False
+                self._close_pause()
                 return True
         return False
 
@@ -636,7 +665,7 @@ class App:
             self.show_main_menu = False
         else:
             self.log_line(f'Сохранено в {mode}:{slot} под ником {name[:32]}', 'success')
-            self.pause_open = False
+            self._close_pause()
         return True
 
     def _export_log(self) -> None:
@@ -728,7 +757,8 @@ class App:
 
             if self.minigame is not None and not self.console.open:
                 if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
-                    self.minigame.lose('СДАЛСЯ')
+                    if self.minigame.result is None:
+                        self.minigame.lose('СДАЛСЯ')
                 elif event.type == pygame.KEYDOWN or \
                         event.type == pygame.MOUSEBUTTONDOWN:
                     ev = self._menu_event(event)
@@ -771,7 +801,7 @@ class App:
                         if self.menu_open:
                             self.menu_open = False
                         else:
-                            self.pause_open = False
+                            self._close_pause()
                     elif self.history_open:
                         self.history_open = False
                     elif self.skills_open:
@@ -1757,6 +1787,8 @@ class App:
         pygame.draw.rect(surf, theme['border'], out, 1)
         lines = self.console.output
         rows = self.console.VISIBLE
+        max_scroll = max(0, len(lines) - rows)
+        self.console.scroll = max(0, min(max_scroll, self.console.scroll))
         end = len(lines) - self.console.scroll
         start = max(0, end - rows)
         y = out.y + 6

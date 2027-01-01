@@ -72,16 +72,21 @@ def compute_size(screen_w: int, screen_h: int,
 
 
 def normalize_mode(mode: str | None) -> str:
-    """Приводит значение из файла настроек к известному пресету."""
+    """Приводит значение из файла настроек к известному пресету.
+
+    JSON может содержать не только строки, но и списки/объекты.  Such values
+    must fall back to the default instead of raising ``TypeError`` while the
+    application is starting.
+    """
     valid = {key for key, _label in config.WINDOW_PRESETS}
-    if mode in valid:
+    if isinstance(mode, str) and mode in valid:
         return mode
     return config.WINDOW_SCALE_DEFAULT
 
 
 def normalize_window_mode(mode: str | None) -> str:
     valid = {k for k, _ in config.WINDOW_MODES}
-    if mode in valid:
+    if isinstance(mode, str) and mode in valid:
         return mode
     return config.WINDOW_MODE_DEFAULT
 

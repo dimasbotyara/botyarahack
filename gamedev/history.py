@@ -15,7 +15,7 @@ KEEP = 100
 
 
 def load(path: Path | None = None) -> list[dict]:
-    path = path or HISTORY_PATH
+    path = Path(path) if path else HISTORY_PATH
     try:
         data = json.loads(path.read_text(encoding='utf-8'))
     except (OSError, ValueError):
@@ -37,13 +37,13 @@ def load(path: Path | None = None) -> list[dict]:
 
 
 def save(entries: list[dict], path: Path | None = None) -> bool:
-    path = path or HISTORY_PATH
+    path = Path(path) if path else HISTORY_PATH
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(entries[-KEEP:], ensure_ascii=False),
                         encoding='utf-8')
         return True
-    except OSError:
+    except (OSError, ValueError, TypeError, OverflowError):
         return False
 
 
@@ -61,16 +61,17 @@ def add(entries: list[dict], targets: int, completed: int, failed: int,
 
 
 def summary(entries: list[dict]) -> dict:
+    clean = [e for e in entries if isinstance(e, dict)]
     return {
-        'attacks': len(entries),
-        'targets': sum(e['targets'] for e in entries),
-        'completed': sum(e['completed'] for e in entries),
-        'failed': sum(e['failed'] for e in entries),
+        'attacks': len(clean),
+        'targets': sum(_int(e.get('targets', 0)) for e in clean),
+        'completed': sum(_int(e.get('completed', 0)) for e in clean),
+        'failed': sum(_int(e.get('failed', 0)) for e in clean),
     }
 
 
 def _int(value) -> int:
     try:
         return max(0, int(value))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return 0

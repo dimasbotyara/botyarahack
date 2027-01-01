@@ -37,14 +37,14 @@ class Settings:
         return Settings(
             theme=self.theme if self.theme in VALID_THEMES else 'matrix',
             minigame_chance=_clamp_int(self.minigame_chance, 10, 100, 20),
-            glitch_enabled=bool(self.glitch_enabled),
-            show_calculations=bool(self.show_calculations),
+            glitch_enabled=_as_bool(self.glitch_enabled, True),
+            show_calculations=_as_bool(self.show_calculations, True),
             attack_mode=self.attack_mode if self.attack_mode in VALID_MODES else 'normal',
             window_scale=normalize_mode(self.window_scale),
             window_mode=normalize_window_mode(getattr(self, 'window_mode', config.WINDOW_MODE_DEFAULT)),
             smooth_scaling=True,  # захардкожено — всегда плавно
-            vsync=bool(self.vsync),
-            sound=bool(self.sound),
+            vsync=_as_bool(self.vsync, True),
+            sound=_as_bool(self.sound, True),
         )
 
     @property
@@ -80,7 +80,7 @@ class Settings:
         try:
             with open(path, 'r', encoding='utf-8') as f:
                 return cls.from_dict(json.load(f))
-        except (OSError, ValueError):
+        except (OSError, ValueError, TypeError, OverflowError):
             return cls()
 
     def save(self, path: Path | None = None) -> bool:
@@ -90,11 +90,30 @@ class Settings:
             with open(path, 'w', encoding='utf-8') as f:
                 json.dump(asdict(self.normalized()), f, indent=2, ensure_ascii=False)
             return True
-        except OSError:
+        except (OSError, ValueError, TypeError, OverflowError):
             return False
+
+
+def _as_bool(value, default: bool) -> bool:
+    """Validate booleans without turning the string ``"false"`` into True."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)) and value in (0, 1):
+        return bool(value)
+    if isinstance(value, str):
+        normalized = value.strip().casefold()
+        if normalized in ('true', '1', 'yes', 'on'):
+            return True
+        if normalized in ('false', '0', 'no', 'off', ''):
+            return False
+    return default
 
 
 def _clamp_int(value, lo: int, hi: int, default: int) -> int:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return default
-    return max(lo, min(hi, int(value)))
+    try:
+        return max(lo, min(hi, int(value)))
+    except (ValueError, OverflowError):
+        # JSON can contain 1e999, which Python decodes as infinity.
+        return default

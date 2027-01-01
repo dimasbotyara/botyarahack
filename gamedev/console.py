@@ -138,7 +138,8 @@ class Console:
         elif event.key == pygame.K_BACKSPACE:
             self.backspace()
         elif event.key == pygame.K_PAGEUP:
-            self.scroll += 5
+            max_scroll = max(0, len(self.output) - self.VISIBLE)
+            self.scroll = min(max_scroll, self.scroll + 5)
         elif event.key == pygame.K_PAGEDOWN:
             self.scroll = max(0, self.scroll - 5)
         elif event.unicode and event.unicode.isprintable():

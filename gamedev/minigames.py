@@ -67,12 +67,16 @@ class Minigame:
         """Клавиши и клики (координаты уже логические)."""
 
     def win(self, text: str = 'ВЗЛОМ УДАЛСЯ') -> None:
-        self.result = True
-        self.result_text = text
+        # Result is final for the lifetime of a minigame.  In particular, Esc
+        # during the result pause must not turn a won game into a lost one.
+        if self.result is None:
+            self.result = True
+            self.result_text = text
 
     def lose(self, text: str = 'ПРОВАЛ') -> None:
-        self.result = False
-        self.result_text = text
+        if self.result is None:
+            self.result = False
+            self.result_text = text
 
     @property
     def time_left(self) -> float:
@@ -264,6 +268,8 @@ class TicTacToe(Minigame):
                     return
 
     def player_move(self, idx: int) -> None:
+        if self.result is not None or not 0 <= idx < len(self.board) or self.board[idx]:
+            return
         self.board[idx] = 'X'
         line = self._winner('X')
         if line:
@@ -285,13 +291,18 @@ class TicTacToe(Minigame):
                 self.bot_move()
 
     def bot_move(self) -> None:
+        if self.result is not None:
+            return
         empty = [i for i, v in enumerate(self.board) if not v]
         if not empty:
             return
-        # 35% умных ходов: иногда выигрывает, иногда блокирует
+        # 35% умных ходов: иногда выигрывает, иногда блокирует.
+        # Index 0 is a valid move; using ``or`` here would discard it.
         move = None
         if self.rng.random() < 0.35:
-            move = self._find('O') or self._find('X')
+            move = self._find('O')
+            if move is None:
+                move = self._find('X')
         if move is None:
             move = self.rng.choice(empty)
         self.board[move] = 'O'
@@ -697,7 +708,9 @@ class Maze(Minigame):
             options = []
             for dr, dc in ((-2, 0), (2, 0), (0, -2), (0, 2)):
                 nr, nc = r + dr, c + dc
-                if 0 < nr < n and 0 < nc < n and grid[nr][nc] == 1:
+                # Keep the outer frame closed.  ``nr < n`` alone also allows
+                # index n-1, which turns the border into a corridor.
+                if 0 < nr < n - 1 and 0 < nc < n - 1 and grid[nr][nc] == 1:
                     options.append((nr, nc, dr, dc))
             if not options:
                 stack.pop()
@@ -707,8 +720,11 @@ class Maze(Minigame):
             grid[nr][nc] = 0
             stack.append((nr, nc))
 
-        # 9-я строка/столбец — рамка-стена, поэтому дальняя комната это (8, 8)
-        grid[MAZE_N - 2][MAZE_N - 2] = 3
+        # Rooms have odd coordinates.  Keep the documented exit at (8, 8),
+        # but attach it as a leaf to the farthest room (7, 7); otherwise the
+        # exit is isolated once the outer frame is correctly closed.
+        grid[MAZE_N - 3][MAZE_N - 2] = 0       # passage (7, 8)
+        grid[MAZE_N - 2][MAZE_N - 2] = 3       # exit (8, 8)
         return grid
 
     def move(self, dr: int, dc: int) -> None:
