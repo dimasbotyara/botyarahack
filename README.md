@@ -15,7 +15,7 @@
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776ab?style=flat-square&logo=python&logoColor=white)
 ![pygame](https://img.shields.io/badge/pygame-2.6-00ff66?style=flat-square)
-![Tests](https://img.shields.io/badge/tests-129%20passing-00ff66?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-168%20passing-00ff66?style=flat-square)
 ![License](https://img.shields.io/badge/license-see%20LICENSE-00b347?style=flat-square)
 
 </div>
@@ -192,7 +192,7 @@ python3 -m pip install pytest
 python3 -m pytest -q
 ```
 
-**138 tests**, no display required — everything runs under `SDL_VIDEODRIVER=dummy`.
+**168 tests**, no display required — everything runs under `SDL_VIDEODRIVER=dummy`.
 CI additionally checks Python 3.10–3.13.
 
 

@@ -365,7 +365,13 @@ class Attack:
     minigame_won: bool | None = None
 
     def resolve_minigame(self, won: bool) -> None:
-        """Приложение сообщает исход мини-игры."""
+        """Приложение сообщает исход мини-игры.
+
+        Ignore duplicate/late callbacks: a result must be applied only while
+        the engine is actually waiting for a minigame.
+        """
+        if self.finished or not self.minigame:
+            return
         self.minigame = None
         if won:
             self._log('  [icon:check] Защита обойдена!', 'success')

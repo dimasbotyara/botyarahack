@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -45,17 +46,19 @@ class Player:
     # ── загрузка/сохранение ─────────────────────────────────────────────
     @classmethod
     def load(cls, path: Path | None = None) -> 'Player':
-        path = path or PROFILE_PATH
+        path = Path(path) if path else PROFILE_PATH
         try:
             raw = json.loads(path.read_text(encoding='utf-8'))
             if not isinstance(raw, dict):
                 raise ValueError('не словарь')
-        except (OSError, ValueError):
+        except (OSError, ValueError, TypeError, OverflowError):
             return cls()
         return cls.from_dict(raw)
 
     @classmethod
     def from_dict(cls, raw: dict) -> 'Player':
+        if not isinstance(raw, dict):
+            return cls()
         player = cls()
         for key in ('name', 'money', 'total_earned', 'hacks_completed',
                     'hacks_failed', 'data_stolen_gb', 'skill_points'):
@@ -96,7 +99,7 @@ class Player:
             path.write_text(json.dumps(self.to_dict(), indent=2, ensure_ascii=False),
                             encoding='utf-8')
             return True
-        except OSError:
+        except (OSError, ValueError, TypeError, OverflowError):
             return False              # профиль — не повод падать
 
     # ── игровые действия ────────────────────────────────────────────────
@@ -114,7 +117,9 @@ class Player:
         return earned
 
     def can_upgrade(self, skill_id: str) -> bool:
-        level = self.skills.get(skill_id, 1)
+        if not isinstance(skill_id, str) or skill_id not in SKILLS or skill_id not in self.skills:
+            return False
+        level = self.skills[skill_id]
         return (level < MAX_LEVEL and self.skill_points >= 1
                 and self.money >= skill_cost(skill_id, level))
 
@@ -134,13 +139,16 @@ class Player:
 
 def _int(value) -> int:
     try:
+        if isinstance(value, float) and not math.isfinite(value):
+            return 0
         return int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return 0
 
 
 def _float(value) -> float:
     try:
-        return float(value)
-    except (TypeError, ValueError):
+        result = float(value)
+        return result if math.isfinite(result) else 0.0
+    except (TypeError, ValueError, OverflowError):
         return 0.0
